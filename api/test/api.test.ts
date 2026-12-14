@@ -126,7 +126,7 @@ test('legacy database rows survive the additive schema migration', async () => {
     while (Date.now() < deadline) {
       const check = new Database(path);
       const columns = check.pragma('table_info(books)') as { name: string }[];
-      migrated = columns.some(column => column.name === 'openlibrary_key');
+      migrated = columns.some(column => column.name === 'past_reads');
       check.close();
       if (migrated) break;
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -135,8 +135,9 @@ test('legacy database rows survive the additive schema migration', async () => {
     const check = new Database(path);
     try {
       assert.equal((check.prepare('SELECT title FROM books WHERE id=1').get() as { title: string }).title, 'Old book');
+      assert.deepEqual(check.prepare('SELECT tags, past_reads FROM books WHERE id=1').get(), { tags: '[]', past_reads: '[]' });
       assert.equal((check.prepare('SELECT reading_goal FROM users WHERE id=1').get() as { reading_goal: number }).reading_goal, 12);
-      for (const column of ['current_page', 'isbn', 'openlibrary_key']) {
+      for (const column of ['current_page', 'isbn', 'openlibrary_key', 'format', 'series', 'series_index', 'tags', 'past_reads']) {
         assert.ok((check.pragma('table_info(books)') as { name: string }[]).some(info => info.name === column));
       }
     } finally { check.close(); }
@@ -188,6 +189,154 @@ test('unknown API paths return 404 JSON rather than the web page', async () => {
   const response = await fetch(`${server.url}/api/wishlist`);
   assert.equal(response.status, 404);
   assert.match(response.headers.get('content-type') ?? '', /json/);
+});
+
+
+test('reading-depth fields round-trip and PATCH preserves omitted fields', async () => {
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const fields = { format: 'ebook', series: 'Dune', series_index: 1.5, tags: ['sci-fi'],
+    past_reads: [{ date_started: null, date_finished: '2025-01-03', rating: 4 }] };
+  const response = await server.request('/api/books', { title: 'Depth', status: 'reading', ...fields }, headers);
+  assert.equal(response.status, 201);
+  const book = await response.json();
+  const check = (actual: Record<string, unknown>, expected = fields) => {
+    for (const key of Object.keys(expected)) assert.deepEqual(actual[key], expected[key as keyof typeof fields], key);
+  };
+  check(book);
+  check(await (await server.request(`/api/books/${book.id}`, undefined, headers)).json());
+  check((await (await server.request('/api/books', undefined, headers)).json()).find((b: {id: number}) => b.id === book.id));
+  const patch = await fetch(`${server.url}/api/books/${book.id}`, { method: 'PATCH', headers, body: JSON.stringify({ notes: 'Keep fields' }) });
+  check(await patch.json());
+  const changed = { ...fields, format: 'audio', series: 'Other', series_index: 0, tags: ['new'], past_reads: [] };
+  for (const method of ['PATCH', 'PUT']) {
+    const result = await fetch(`${server.url}/api/books/${book.id}`, { method, headers,
+      body: JSON.stringify({ title: 'Depth', author: 'Writer', status: 'reading', ...changed }) });
+    assert.equal(result.status, 200);
+    check(await result.json(), changed);
+  }
+  const cleared = await fetch(`${server.url}/api/books/${book.id}`, { method: 'PATCH', headers,
+    body: JSON.stringify({ format: null, series: '', series_index: null, tags: null, past_reads: null }) });
+  const empty = await cleared.json();
+  for (const key of ['format', 'series', 'series_index']) assert.equal(empty[key], null);
+  assert.deepEqual(empty.tags, []);
+  assert.deepEqual(empty.past_reads, []);
+});
+
+test('reading-depth validation sanitises, caps tags and drops invalid reads', async () => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const response = await server.request('/api/books', { title: 'Validation', status: 'reading', format: 'vinyl',
+    series: `<b>${'x'.repeat(210)}</b>`, series_index: 1.23,
+    tags: [' SPACE ', 'space', '<b>Mixed</b>', '', 9, 't'.repeat(45), ...Array.from({ length: 21 }, (_, i) => `tag${i}`)],
+    past_reads: [null, {}, { date_finished: 'bad' }, { date_started: 'bad', date_finished: '2025-01-01' },
+      { date_started: '2025-02-02', date_finished: '2025-01-01' },
+      { date_finished: '2025-03-01', rating: 7 }, { date_finished: '2025-01-01', rating: 5 }] }, headers);
+  assert.equal(response.status, 201);
+  const book = await response.json();
+  assert.equal(book.format, null);
+  assert.equal(book.series.length, 200);
+  assert.equal(book.series_index, null);
+  assert.equal(book.tags.length, 20);
+  assert.deepEqual(book.tags.slice(0, 3), ['space', 'mixed', 't'.repeat(40)]);
+  assert.deepEqual(book.past_reads, [
+    { date_started: null, date_finished: '2025-01-01', rating: 5 },
+    { date_started: null, date_finished: '2025-03-01', rating: null },
+  ]);
+  for (const series_index of [-1, 1000, 1.00000000001, '2', true]) {
+    const invalid = await server.request('/api/books', { title: 'Index', status: 'reading', series_index }, headers);
+    assert.equal((await invalid.json()).series_index, null);
+  }
+});
+
+test('history cap rejects create, patch and put without losing existing history', async () => {
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const past_reads = Array.from({ length: 100 }, () => ({ date_started: null, date_finished: '2025-01-01', rating: null }));
+  const body = { title: 'History cap', author: 'Writer', status: 'reading', past_reads };
+  const created = await server.request('/api/books', body, headers);
+  assert.equal(created.status, 201);
+  const book = await created.json();
+  assert.equal(book.past_reads.length, 100);
+  for (const method of ['POST', 'PATCH', 'PUT']) {
+    const response = await fetch(`${server.url}/api/books${method === 'POST' ? '' : `/${book.id}`}`, {
+      method, headers, body: JSON.stringify({ ...body, past_reads: [...past_reads, past_reads[0]] }),
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /100/);
+  }
+  assert.equal((await (await server.request(`/api/books/${book.id}`, undefined, headers)).json()).past_reads.length, 100);
+});
+
+test('book responses tolerate corrupt and non-array JSON cells', async () => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const book = await (await server.request('/api/books', { title: 'Corrupt', status: 'reading' }, headers)).json();
+  const connection = new Database(join(server.dataDir, 'database.sqlite'));
+  try {
+    for (const cell of ['{broken', '{}', 'null', '"text"']) {
+      connection.prepare('UPDATE books SET tags=?, past_reads=? WHERE id=?').run(cell, cell, book.id);
+      const single = await (await server.request(`/api/books/${book.id}`, undefined, headers)).json();
+      assert.deepEqual(single.tags, []);
+      assert.deepEqual(single.past_reads, []);
+      const list = await (await server.request('/api/books', undefined, headers)).json();
+      assert.deepEqual(list.find((b: { id: number }) => b.id === book.id).past_reads, []);
+    }
+  } finally { connection.close(); }
+});
+
+
+test('stats count reads while finished-book achievements remain distinct', async () => {
+  await server.createUser('reads-stats', 'test-password', rotatedIp());
+  const login = await server.request('/api/auth/login', { username: 'reads-stats', password: 'test-password' }, rotatedIp());
+  assert.equal(login.status, 200);
+  const headers = { Authorization: `Bearer ${(await login.json()).token}` };
+  const year = new Date().getFullYear();
+  const body = { title: 'Three reads', status: 'finished', pages: 120, rating: 5, genre: 'Fiction',
+    date_started: `${year}-03-01`, date_finished: `${year}-03-03`, past_reads: [
+      { date_started: null, date_finished: `${year}-01-02`, rating: 1 },
+      { date_started: `${year}-02-02`, date_finished: `${year}-02-02`, rating: 2 },
+    ] };
+  const created = await server.request('/api/books', body, headers);
+  assert.equal(created.status, 201);
+  const book = await created.json();
+  const response = await server.request('/api/stats', undefined, headers);
+  assert.equal(response.status, 200);
+  const stats = await response.json();
+  assert.equal(stats.total_finished, 1);
+  assert.equal(stats.total_reads, 3);
+  assert.equal(stats.rereads_count, 2);
+  assert.equal(stats.reading_goal_progress, 3);
+  assert.deepEqual(stats.books_per_month, [1, 2, 3].map(month => ({ month: `${year}-0${month}`, count: 1 })));
+  assert.deepEqual(stats.pages_per_month, [1, 2, 3].map(month => ({ month: `${year}-0${month}`, total: 120 })));
+  assert.equal(stats.achievements.find((a: {id: string}) => a.id === 'bookworm').progress, 1);
+  assert.equal(stats.global_avg_rating, 5);
+  assert.deepEqual(stats.genre_distribution, [{ genre: 'Fiction', count: 1 }]);
+  assert.equal(stats.reading_calendar.length, 3);
+  assert.equal(stats.current_streak, 3);
+  assert.deepEqual(stats.avg_rating_over_time, [{ month: `${year}-03`, avg_rating: 5 }]);
+
+  // A past-only book being re-read still counts as a distinct finished book.
+  const patch = await fetch(`${server.url}/api/books/${book.id}`, { method: 'PATCH',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'reading', date_finished: null, rating: null }) });
+  assert.equal(patch.status, 200);
+  const rereading = await (await server.request('/api/stats', undefined, headers)).json();
+  assert.equal(rereading.total_finished, 1);
+  assert.equal(rereading.total_reads, 2);
+  assert.equal(rereading.reading_goal_progress, 2);
+  assert.equal(rereading.achievements.find((a: {id: string}) => a.id === 'bookworm').progress, 1);
+  assert.deepEqual(rereading.genre_distribution, [{ genre: 'Fiction', count: 1 }]);
+
+  const noPages = await server.request('/api/books', { title: 'No pages', status: 'finished', date_finished: `${year}-04-01` }, headers);
+  assert.equal(noPages.status, 201);
+  const connection = new Database(join(server.dataDir, 'database.sqlite'));
+  try { connection.prepare('UPDATE books SET past_reads=? WHERE id=?').run('{broken', book.id); }
+  finally { connection.close(); }
+  const corruptResponse = await server.request('/api/stats', undefined, headers);
+  assert.equal(corruptResponse.status, 200);
+  const corrupt = await corruptResponse.json();
+  assert.equal(corrupt.total_finished, 1);
+  assert.equal(corrupt.total_reads, 1);
+  assert.equal(corrupt.rereads_count, 0);
+  assert.deepEqual(corrupt.pages_per_month, []);
+  assert.deepEqual(corrupt.books_per_month, [{ month: `${year}-04`, count: 1 }]);
 });
 
 // Keep last: it leaves the admin endpoint locked on this server.

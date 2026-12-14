@@ -8,7 +8,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock('./auth', () => auth);
 import { db } from './db';
-import { fullSync, getSyncStatus } from './sync';
+import { fullSync, getSyncStatus, syncToServer } from './sync';
 
 const local: Book = { id: 1, title: 'One book', author: 'Author', status: 'reading',
   created_at: '2026-01-01', updated_at: '2026-01-01' };
@@ -67,4 +67,17 @@ test('initial sync preserves edition and progress fields', async () => {
   expect(auth.createServerBook).toHaveBeenCalledWith(expect.objectContaining({
     current_page: 50, isbn: '9780306406157', openlibrary_key: '/works/OL1W',
   }));
+});
+
+
+test('legacy POST and PATCH payloads preserve all reading-depth fields', async () => {
+  const fields = { format: 'ebook' as const, series: 'Dune', series_index: 1.5, tags: ['fiction'],
+    past_reads: [{ date_started: null, date_finished: '2025-01-01', rating: 4 }] };
+  await db.books.put({ ...local, ...fields });
+  await syncToServer();
+  expect(auth.createServerBook).toHaveBeenCalledWith(expect.objectContaining(fields));
+  await db.books.update(1, { updated_at: '2099-01-01' });
+  auth.updateServerBook.mockResolvedValue({ ...local, ...fields, id: 50, updated_at: '2099-01-01' });
+  await syncToServer();
+  expect(auth.updateServerBook).toHaveBeenCalledWith(50, expect.objectContaining(fields));
 });

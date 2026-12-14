@@ -2,7 +2,7 @@
  * Sync layer — two-way sync between IndexedDB and server.
  * - IndexedDB is the primary store (works offline)
  * - Server is secondary; failures are queued for retry
- * - Conflict resolution: last-write-wins using updated_at
+ * - Conflict resolution: whole-row last-write-wins using updated_at, including tags and history.
  */
 
 import { db } from './db';
@@ -99,6 +99,11 @@ export async function syncToServer(): Promise<void> {
           current_page: book.current_page,
           isbn: book.isbn,
           openlibrary_key: book.openlibrary_key,
+          format: book.format,
+          series: book.series,
+          series_index: book.series_index,
+          tags: book.tags,
+          past_reads: book.past_reads,
           genre: book.genre,
           language: book.language,
           cover_url: book.cover_url,
@@ -147,6 +152,11 @@ export async function syncToServer(): Promise<void> {
             current_page: book.current_page,
             isbn: book.isbn,
             openlibrary_key: book.openlibrary_key,
+            format: book.format,
+            series: book.series,
+            series_index: book.series_index,
+            tags: book.tags,
+            past_reads: book.past_reads,
             genre: book.genre,
             language: book.language,
             cover_url: book.cover_url,

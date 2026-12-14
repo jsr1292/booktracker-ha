@@ -1,4 +1,5 @@
 import { useState, lazy, Suspense } from 'react';
+import { countReadsInYear } from '../lib/bookFields';
 import type { Book, Stats } from '../types';
 import StatDetail from './StatDetail';
 import AnimatedCounter from './AnimatedCounter';
@@ -30,13 +31,10 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
   const finished = books.filter(b => b.status === 'finished')
     .sort((a, b) => (b.date_finished ?? '').localeCompare(a.date_finished ?? ''));
 
-  const yearFinished = books.filter(b => {
-    if (b.status !== 'finished' || !b.date_finished) return false;
-    return b.date_finished.startsWith(String(currentYear));
-  });
+  const yearFinished = countReadsInYear(books, currentYear);
 
   const goal = readingGoal;
-  const goalProgress = Math.min(yearFinished.length / goal, 1);
+  const goalProgress = Math.min(yearFinished / goal, 1);
   const goalPct = Math.round(goalProgress * 100);
 
   return (
@@ -46,14 +44,14 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
       <div style={{ textAlign: 'center', padding: '12px 0 4px' }}>
         <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 4 }}>{currentYear}</div>
         <div style={{ fontSize: 'clamp(32px, 8vw, 48px)', fontWeight: 700, color: 'var(--gold)', fontFamily: 'var(--font-display)', lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
-          <AnimatedCounter value={yearFinished.length} />
+          <AnimatedCounter value={yearFinished} />
         </div>
         <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
-          {yearFinished.length === 1 ? 'book finished' : 'books finished'}
+          {yearFinished === 1 ? 'book finished' : 'books finished'}
         </div>
 
         {/* Annual reading goal */}
-        {yearFinished.length > 0 && (
+        {yearFinished > 0 && (
           <div style={{ marginTop: 16 }}>
             {/* Progress bar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 260, margin: '0 auto' }}>
@@ -67,16 +65,16 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
                   boxShadow: goalPct >= 100 ? '0 0 8px rgba(0,229,160,0.5)' : '0 0 6px rgba(201,168,76,0.4)' }} />
               </div>
               <button type="button" onClick={() => { setGoalInput(String(goal)); setShowGoal(true); }} style={{ minHeight: 44, border: 0, background: 'none', cursor: 'pointer', fontSize: 11, color: goalPct >= 100 ? 'var(--green)' : 'var(--text2)', fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                {goalPct >= 100 ? '✓ Goal!' : `${yearFinished.length}/${goal}`}
+                {goalPct >= 100 ? '✓ Goal!' : `${yearFinished}/${goal}`}
               </button>
             </div>
             <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 6 }}>
-              {goalPct >= 100 ? 'Reading goal achieved! 🎉' : `${goal - yearFinished.length} more to hit ${goal}`}
+              {goalPct >= 100 ? 'Reading goal achieved! 🎉' : `${goal - yearFinished} more to hit ${goal}`}
             </div>
           </div>
         )}
 
-        {yearFinished.length === 0 && (
+        {yearFinished === 0 && (
           <button type="button" onClick={() => { setGoalInput(String(goal)); setShowGoal(true); }} style={{ marginTop: 12, minHeight: 44, fontSize: 11, color: 'var(--text3)', background: 'none', border: 0, cursor: 'pointer' }}>
             Goal: read {goal} books this year
           </button>
@@ -171,7 +169,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
           )}
         </div>
 
-        {finished.length === 0 && yearFinished.length === 0 ? (
+        {finished.length === 0 && yearFinished === 0 ? (
           <div style={{ textAlign: 'center', padding: '20px 16px', color: 'var(--text3)', fontSize: 12, border: '1px dashed rgba(201,168,76,0.2)', borderRadius: 'var(--r-md)', background: 'rgba(201,168,76,0.03)' }}>
             <div style={{ fontSize: 24, marginBottom: 6 }}>📚</div>
             <div style={{ marginBottom: 4 }}>No finished books yet</div>
