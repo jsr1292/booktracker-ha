@@ -66,18 +66,18 @@ export function TitleSearch({ value, onChange, onSelect, suggestions, searching,
         placeholder={isOnline ? "Start typing a book title..." : "No internet — enter book details manually"}
         style={{
           width: '100%',
-          background: 'var(--bg3)',
-          border: '1px solid var(--card-border)',
-          borderRadius: 6,
+          background: 'var(--fill-1)',
+          border: '1px solid var(--glass-stroke)',
+          borderRadius: 'var(--r-sm)',
           padding: '10px 14px',
           color: isOnline ? 'var(--text)' : 'var(--text3)',
           fontSize: 13,
-          fontFamily: "'JetBrains Mono', monospace",
+          fontFamily: 'var(--font-ui)',
           outline: 'none',
           boxSizing: 'border-box',
           transition: 'border-color 0.15s' }}
-        onFocus={e => { (e.target as HTMLInputElement).style.borderColor = isOnline ? 'var(--gold)' : 'var(--card-border)'; }}
-        onBlur={e => { (e.target as HTMLInputElement).style.borderColor = 'var(--card-border)'; }}
+        onFocus={e => { (e.target as HTMLInputElement).style.borderColor = isOnline ? 'var(--gold)' : 'var(--glass-stroke)'; }}
+        onBlur={e => { (e.target as HTMLInputElement).style.borderColor = 'var(--glass-stroke)'; }}
         autoComplete="off"
         readOnly={!isOnline}
       />
@@ -95,9 +95,10 @@ export function TitleSearch({ value, onChange, onSelect, suggestions, searching,
       {!searching && (suggestions.length > 0 || searched) && (
         <div style={{
           position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 1000,
-          background: 'var(--bg2)', border: '1px solid rgba(201,168,76,0.3)',
-          borderRadius: 6, marginTop: 4, overflow: 'hidden',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.6)', backdropFilter: 'blur(20px)',
+          background: 'var(--glass-3)', border: '1px solid var(--glass-stroke)',
+          borderRadius: 'var(--r-lg)', marginTop: 4, overflow: 'hidden',
+          boxShadow: 'var(--glass-highlight), var(--glass-shadow)',
+          backdropFilter: 'blur(var(--blur-3)) saturate(180%)', WebkitBackdropFilter: 'blur(var(--blur-3)) saturate(180%)',
           maxHeight: 320, overflowY: 'auto' }}>
           {suggestions.length === 0 && <div style={{ padding: '10px 14px', fontSize: 11, color: 'var(--text2)' }}>{error ? "Couldn't reach Open Library. You can enter the details yourself." : 'No matches. You can enter the details yourself.'}</div>}
           {suggestions.map((book, idx) => (
@@ -106,12 +107,12 @@ export function TitleSearch({ value, onChange, onSelect, suggestions, searching,
               onMouseDown={() => onSelect(book)}
               style={{
                 display: 'flex', gap: 10, padding: '10px 14px', cursor: 'pointer',
-                borderBottom: idx < suggestions.length - 1 ? '1px solid var(--card-border)' : 'none',
+                borderBottom: idx < suggestions.length - 1 ? '1px solid var(--glass-stroke)' : 'none',
                 transition: 'background 0.1s' }}
               onMouseOver={e => (e.currentTarget.style.background = 'rgba(201,168,76,0.06)')}
               onMouseOut={e => (e.currentTarget.style.background = 'transparent')}
             >
-              <div style={{ position: 'relative', width: 32, height: 48, flexShrink: 0, borderRadius: 3, overflow: 'hidden', background: 'var(--border)' }}>
+              <div style={{ position: 'relative', width: 32, height: 48, flexShrink: 0, borderRadius: 'var(--r-xs)', overflow: 'hidden', background: 'var(--fill-1)' }}>
                 {book.coverUrl && (
                   <img
                     src={book.coverUrl}
@@ -137,10 +138,12 @@ export function TitleSearch({ value, onChange, onSelect, suggestions, searching,
       {searching && (
         <div style={{
           position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 1000,
-          background: 'var(--bg2)', border: '1px solid var(--card-border)',
-          borderRadius: 6, marginTop: 4, padding: '10px 14px',
+          background: 'var(--glass-3)', border: '1px solid var(--glass-stroke)',
+          backdropFilter: 'blur(var(--blur-3)) saturate(180%)', WebkitBackdropFilter: 'blur(var(--blur-3)) saturate(180%)',
+          boxShadow: 'var(--glass-highlight), var(--glass-shadow)',
+          borderRadius: 'var(--r-lg)', marginTop: 4, padding: '10px 14px',
           fontSize: 11, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ width: 12, height: 12, border: '2px solid rgba(255,255,255,0.1)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.6s linear infinite' }} />
+          <div style={{ width: 12, height: 12, border: '2px solid var(--fill-2)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.6s linear infinite' }} />
           Searching Open Library...
         </div>
       )}

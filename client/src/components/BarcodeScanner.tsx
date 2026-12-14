@@ -117,18 +117,18 @@ export default function BarcodeScanner({ onDetected, onClose }: Props) {
         <button
           onClick={handleClose}
           style={{
-            background: 'var(--card-border)',
-            border: '1px solid var(--card-border)',
-            borderRadius: 6,
+            background: 'var(--fill-2)',
+            border: '1px solid var(--glass-stroke)',
+            borderRadius: 'var(--r-pill)',
             padding: '8px 16px',
             color: 'var(--text)',
             fontSize: 12,
             cursor: 'pointer',
-            fontFamily: "'JetBrains Mono', monospace" }}
+            fontFamily: 'var(--font-ui)' }}
         >
           Cancel
         </button>
-        <div className="text-xs font-medium text-white" style={{ textTransform: 'uppercase' }}>Scan Barcode</div>
+        <div className="text-xs font-medium text-white">Scan Barcode</div>
         <div style={{ width: 68 }} />
       </div>
 
@@ -147,22 +147,22 @@ export default function BarcodeScanner({ onDetected, onClose }: Props) {
                   placeholder="Enter ISBN"
                   maxLength={13}
                   autoFocus
-                  style={{ flex: 1, padding: '10px 12px', borderRadius: 8, background: 'var(--border)', border: '1px solid var(--card-border)', color: 'var(--text)', fontSize: 13, fontFamily: "'JetBrains Mono', monospace", outline: 'none' }}
+                  style={{ flex: 1, padding: '10px 12px', borderRadius: 'var(--r-sm)', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', color: 'var(--text)', fontSize: 13, fontFamily: 'var(--font-ui)', outline: 'none' }}
                 />
                 <button
                   onClick={() => { const cleaned = manualISBN.trim(); if (/^\d{10}(\d{3})?$|^\d{9}X$/.test(cleaned)) onDetected(cleaned); }}
-                  style={{ padding: '10px 16px', borderRadius: 8, background: 'rgba(0,209,255,0.15)', border: '1px solid rgba(0,209,255,0.3)', color: '#00d1ff', fontSize: 12, cursor: 'pointer', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.05em', whiteSpace: 'nowrap' }}
+                  style={{ padding: '10px 16px', borderRadius: 'var(--r-sm)', background: 'rgba(0,209,255,0.15)', border: '1px solid rgba(0,209,255,0.3)', color: '#00d1ff', fontSize: 12, cursor: 'pointer', fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap' }}
                 >
                   Search
                 </button>
               </div>
-              <button onClick={() => { setError(null); setShowManualEntry(false); }} style={{ marginTop: 12, fontSize: 11, color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'JetBrains Mono', monospace" }}>← Back</button>
+              <button onClick={() => { setError(null); setShowManualEntry(false); }} style={{ marginTop: 12, fontSize: 11, color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>← Back</button>
             </div>
         ) : error ? (
           <div className="text-center">
             <div style={{ fontSize: 48, marginBottom: 12 }}>📷</div>
             <p style={{ fontSize: 14, color: '#ff4d6a', marginBottom: 16 }}>{error}</p>
-            <button onClick={() => setShowManualEntry(true)} style={{ fontSize: 12, color: '#00d1ff', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', fontFamily: "'JetBrains Mono', monospace" }}>Enter ISBN manually</button>
+            <button onClick={() => setShowManualEntry(true)} style={{ fontSize: 12, color: '#00d1ff', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'var(--font-ui)' }}>Enter ISBN manually</button>
           </div>
         ) : (
           <>
@@ -171,13 +171,13 @@ export default function BarcodeScanner({ onDetected, onClose }: Props) {
               key="camera"
               ref={containerRef}
               className="scanner-preview relative w-full max-w-sm aspect-[4/3] rounded-xl overflow-hidden"
-              style={{ background: '#0b0f19' }}
+              style={{ background: '#0b0f19', borderRadius: 'var(--r-lg)' }}
             />
             <style>{`.scanner-preview video, .scanner-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }`}</style>
             <p style={{ fontSize: 11, color: 'var(--text2)', marginTop: 16, textAlign: 'center' }}>
               Point camera at book barcode (ISBN)
             </p>
-            <button onClick={() => { stopCamera(); setShowManualEntry(true); }} style={{ marginTop: 12, fontSize: 12, color: '#00d1ff', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', fontFamily: "'JetBrains Mono', monospace" }}>Enter ISBN manually</button>
+            <button onClick={() => { stopCamera(); setShowManualEntry(true); }} style={{ marginTop: 12, fontSize: 12, color: '#00d1ff', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'var(--font-ui)' }}>Enter ISBN manually</button>
             {!isOnline && (
               <p style={{ fontSize: 11, color: 'var(--text3)', marginTop: 8, textAlign: 'center' }}>
                 📡 ISBN lookup requires internet. Manual entry remains available.

@@ -38,7 +38,7 @@ function BarChart({
             style={{
               height: maxValue > 0 ? Math.max(d.value > 0 ? 3 : 0, (d.value / maxValue) * height) : 0,
               background: colorForBar?.(d.key) ?? barColor,
-              borderRadius: 2,
+              borderRadius: 'var(--r-xs)',
             }}
           />
           <div data-label style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4, whiteSpace: 'nowrap', minHeight: 14 }}>
@@ -126,7 +126,7 @@ function PagesOverTime({ books }: { books: Book[] }) {
   return (
     <div className="glass-card" style={{ padding: '16px' }}>
       <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: "'Libre Baskerville', serif" }}>Pages Read Over Time</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>Pages Read Over Time</div>
         <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{cumulative.toLocaleString()} total pages · {data.length} books</div>
       </div>
       <SvgSparkline
@@ -147,7 +147,7 @@ function GenreChart({ stats }: { stats: Stats }) {
   return (
     <div className="glass-card" style={{ padding: '16px' }}>
       <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: "'Libre Baskerville', serif" }}>Genre Breakdown</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>Genre Breakdown</div>
         <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{data.length === 1 ? '1 genre' : `${data.length} genres`} tracked</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -157,8 +157,8 @@ function GenreChart({ stats }: { stats: Stats }) {
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.genre}</span>
               <span>{g.count}</span>
             </div>
-            <div style={{ height: 6, background: 'var(--border)', borderRadius: 3, overflow: 'hidden' }}>
-              <div style={{ width: `${(g.count / max) * 100}%`, height: '100%', background: 'var(--gold)' }} />
+            <div style={{ height: 6, background: 'var(--fill-2)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}>
+              <div style={{ width: `${(g.count / max) * 100}%`, height: '100%', background: 'var(--gold)', borderRadius: 'var(--r-pill)' }} />
             </div>
           </div>
         ))}
@@ -190,7 +190,7 @@ function RatingChart({ books }: { books: Book[] }) {
   return (
     <div className="glass-card" style={{ padding: '16px' }}>
       <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: "'Libre Baskerville', serif" }}>Rating Distribution</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>Rating Distribution</div>
         <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{rated.length} rated books</div>
       </div>
       <BarChart
@@ -227,7 +227,7 @@ function MonthlyChart({ books }: { books: Book[] }) {
   return (
     <div className="glass-card" style={{ padding: '16px' }}>
       <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: "'Libre Baskerville', serif" }}>Monthly Pace</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>Monthly Pace</div>
         <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>Books finished per month</div>
       </div>
       <BarChart

@@ -6,12 +6,12 @@ const inputStyle = (hasError?: boolean): React.CSSProperties => ({
   boxSizing: 'border-box',
   padding: '10px 14px',
   paddingRight: '44px',
-  background: 'var(--border)',
-  border: `1px solid ${hasError ? 'rgba(239,68,68,0.4)' : 'var(--card-border)'}`,
-  borderRadius: 8,
+  background: 'var(--fill-1)',
+  border: `1px solid ${hasError ? 'rgba(239,68,68,0.4)' : 'var(--glass-stroke)'}`,
+  borderRadius: 'var(--r-sm)',
   color: 'var(--text)',
   fontSize: 13,
-  fontFamily: "'JetBrains Mono', monospace",
+  fontFamily: 'var(--font-ui)',
   outline: 'none',
   transition: 'border-color 0.2s',
 });
@@ -45,7 +45,7 @@ function PasswordField({ value, onChange, autoComplete, hasError, visible, onTog
         placeholder={visible ? 'Min. 6 characters' : '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}
         style={inputStyle(hasError)}
         onFocus={e => { e.target.style.borderColor = 'rgba(201,168,76,0.4)'; }}
-        onBlur={e => { e.target.style.borderColor = hasError ? 'rgba(239,68,68,0.4)' : 'var(--card-border)'; }}
+        onBlur={e => { e.target.style.borderColor = hasError ? 'rgba(239,68,68,0.4)' : 'var(--glass-stroke)'; }}
       />
       <button
         type="button"
@@ -135,7 +135,7 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
 
   return (
     <div style={{
-      background: 'var(--bg)',
+      background: 'transparent',
       minHeight: '100dvh',
       display: 'flex',
       flexDirection: 'column',
@@ -143,7 +143,7 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
       justifyContent: 'safe center',
       padding: '24px',
       paddingBottom: '120px',
-      fontFamily: "'JetBrains Mono', monospace",
+      fontFamily: 'var(--font-ui)',
       color: 'var(--text)' }}>
       {/* Logo */}
       <div style={{ textAlign: 'center', marginBottom: 40 }}>
@@ -168,54 +168,27 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
       <div style={{
         width: '100%',
         maxWidth: 340,
-        background: 'var(--glass-bg)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        border: '1px solid rgba(201, 168, 76, 0.15)',
-        borderRadius: 16,
+        background: 'var(--glass-3)',
+        backdropFilter: 'blur(var(--blur-3)) saturate(180%)',
+        WebkitBackdropFilter: 'blur(var(--blur-3)) saturate(180%)',
+        border: '1px solid var(--glass-stroke)',
+        borderRadius: 'var(--r-xl)',
         padding: '28px 24px',
-        boxShadow: '0 8px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(201,168,76,0.05)' }}>
+        boxShadow: 'var(--glass-highlight), var(--glass-shadow)' }}>
         {/* Toggle */}
-        <div style={{
-          display: 'flex',
-          background: 'var(--border)',
-          borderRadius: 8,
-          padding: 3,
-          marginBottom: 24 }}>
+        <div className="segmented" style={{ marginBottom: 24 }}>
           <button
             onClick={() => { setMode('login'); setError(null); setConfirmPassword(''); }}
-            style={{
-              flex: 1,
-              padding: '12px 0',
-              borderRadius: 6,
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 11,
-              fontFamily: "'JetBrains Mono', monospace",
-              letterSpacing: '0.08em',
-              fontWeight: 600,
-              transition: 'all 0.2s',
-              background: mode === 'login' ? 'rgba(201,168,76,0.15)' : 'transparent',
-              color: mode === 'login' ? 'var(--gold)' : 'var(--text3)' }}
+            className={`segmented-item${mode === 'login' ? ' active' : ''}`}
+            style={{ flex: 1, minHeight: 44 }}
           >
             Sign In
           </button>
           {registrationEnabled && (
             <button
               onClick={() => { setMode('register'); setError(null); }}
-              style={{
-                flex: 1,
-                padding: '12px 0',
-                borderRadius: 6,
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: 11,
-                fontFamily: "'JetBrains Mono', monospace",
-                letterSpacing: '0.08em',
-                fontWeight: 600,
-                transition: 'all 0.2s',
-                background: mode === 'register' ? 'rgba(201,168,76,0.15)' : 'transparent',
-                color: mode === 'register' ? 'var(--gold)' : 'var(--text3)' }}
+              className={`segmented-item${mode === 'register' ? ' active' : ''}`}
+              style={{ flex: 1, minHeight: 44 }}
             >
               Register
             </button>
@@ -237,7 +210,7 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
               placeholder="your username"
               style={inputStyle()}
               onFocus={e => { e.target.style.borderColor = 'rgba(201,168,76,0.4)'; }}
-              onBlur={e => { e.target.style.borderColor = 'var(--card-border)'; }}
+              onBlur={e => { e.target.style.borderColor = 'var(--glass-stroke)'; }}
             />
           </div>
 
@@ -275,7 +248,7 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
             <div style={{
               background: 'rgba(239,68,68,0.1)',
               border: '1px solid rgba(239,68,68,0.25)',
-              borderRadius: 8,
+              borderRadius: 'var(--r-sm)',
               padding: '10px 14px',
               marginBottom: 16,
               fontSize: 11,
@@ -295,11 +268,11 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
                 ? 'rgba(201,168,76,0.2)'
                 : 'linear-gradient(135deg, #c9a84c, #b8943f)',
               border: 'none',
-              borderRadius: 8,
+              borderRadius: 'var(--r-sm)',
               color: 'var(--bg)',
               fontSize: 12,
               fontWeight: 700,
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: 'var(--font-ui)',
               
               
               cursor: (loading || (mode === 'register' && password !== confirmPassword)) ? 'not-allowed' : 'pointer',
@@ -319,9 +292,8 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
                 border: 'none',
                 color: 'var(--text3)',
                 fontSize: 11,
-                fontFamily: "'JetBrains Mono', monospace",
+                fontFamily: 'var(--font-ui)',
                 cursor: 'pointer',
-                letterSpacing: '0.05em',
                 textDecoration: 'underline',
                 textUnderlineOffset: 3 }}
             >
@@ -334,23 +306,22 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
           <div style={{
             marginTop: 20,
             paddingTop: 16,
-            borderTop: '1px solid var(--card-border)',
+            borderTop: '1px solid var(--glass-stroke)',
             textAlign: 'center' }}>
             <button
               onClick={onOfflineMode}
               style={{
                 background: 'none',
-                border: '1px solid var(--card-border)',
-                borderRadius: 8,
+                border: '1px solid var(--glass-stroke)',
+                borderRadius: 'var(--r-pill)',
                 color: 'var(--text3)',
                 fontSize: 11,
-                fontFamily: "'JetBrains Mono', monospace",
-                letterSpacing: '0.08em',
+                fontFamily: 'var(--font-ui)',
                 padding: '8px 16px',
                 cursor: 'pointer',
                 transition: 'all 0.2s' }}
               onMouseOver={e => { (e.target as HTMLElement).style.color = 'var(--text2)'; (e.target as HTMLElement).style.borderColor = 'var(--border-strong)'; }}
-              onMouseOut={e => { (e.target as HTMLElement).style.color = 'var(--text3)'; (e.target as HTMLElement).style.borderColor = 'var(--card-border)'; }}
+              onMouseOut={e => { (e.target as HTMLElement).style.color = 'var(--text3)'; (e.target as HTMLElement).style.borderColor = 'var(--glass-stroke)'; }}
             >
               Continue offline
             </button>
@@ -361,7 +332,7 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
       <div style={{
         marginTop: 32,
         fontSize: 11,
-        color: '#2d3748',
+        color: 'var(--text3)',
         
         
         textAlign: 'center' }}>

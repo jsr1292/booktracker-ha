@@ -37,7 +37,7 @@ export default function ReadingTimeline({ books }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div>
-        <div style={{ fontFamily: "'Libre Baskerville', serif", fontSize: 15, color: 'var(--text)' }}>Reading Timeline</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 15, color: 'var(--text)' }}>Reading Timeline</div>
         <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{books.length} books across {grouped.size} months</div>
       </div>
 
@@ -49,14 +49,14 @@ export default function ReadingTimeline({ books }: Props) {
             <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text2)' }}>
               {formatMonth(monthBooks[0].date_finished ?? '')}
             </span>
-            <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-            <span style={{ fontSize: 11, color: 'var(--gold)', fontFamily: "'JetBrains Mono', monospace" }}>
+            <div style={{ flex: 1, height: 1, background: 'var(--glass-stroke)' }} />
+            <span style={{ fontSize: 11, color: 'var(--gold)', fontFamily: 'var(--font-ui)' }}>
               {monthBooks.length}
             </span>
           </div>
 
           {/* Books */}
-          <div style={{ marginLeft: 16, borderLeft: '1px solid var(--card-border)', paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ marginLeft: 16, borderLeft: '1px solid var(--glass-stroke)', paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {monthBooks.map((book) => (
               <div key={book.id} className="book-card" style={{ padding: '10px 14px' }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -88,12 +88,12 @@ export default function ReadingTimeline({ books }: Props) {
             <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text2)' }}>
               Not finished yet
             </span>
-            <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-            <span style={{ fontSize: 11, color: 'var(--gold)', fontFamily: "'JetBrains Mono', monospace" }}>
+            <div style={{ flex: 1, height: 1, background: 'var(--glass-stroke)' }} />
+            <span style={{ fontSize: 11, color: 'var(--gold)', fontFamily: 'var(--font-ui)' }}>
               {undated.length}
             </span>
           </div>
-          <div style={{ marginLeft: 16, borderLeft: '1px solid var(--card-border)', paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ marginLeft: 16, borderLeft: '1px solid var(--glass-stroke)', paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {undated.map((book) => (
               <div key={book.id} className="book-card" style={{ padding: '10px 14px' }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>

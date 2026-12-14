@@ -40,13 +40,13 @@ interface Props {
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  background: 'var(--bg3)',
-  border: '1px solid var(--card-border)',
-  borderRadius: 6,
+  background: 'var(--fill-1)',
+  border: '1px solid var(--glass-stroke)',
+  borderRadius: 'var(--r-sm)',
   padding: '10px 12px',
   color: 'var(--text)',
   fontSize: 13,
-  fontFamily: "'JetBrains Mono', monospace",
+  fontFamily: 'var(--font-ui)',
   outline: 'none',
   boxSizing: 'border-box',
 };
@@ -57,7 +57,7 @@ const selectStyle: React.CSSProperties = {
   backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238096b4' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")`,
   backgroundRepeat: 'no-repeat',
   backgroundPosition: 'right 10px center',
-  backgroundColor: 'var(--bg3)',
+  backgroundColor: 'var(--fill-1)',
   paddingRight: 28,
 };
 
@@ -67,7 +67,7 @@ const labelStyle: React.CSSProperties = {
   color: 'var(--text2)',
   marginBottom: 5,
   marginTop: 2,
-  fontFamily: "'JetBrains Mono', monospace",
+  fontFamily: 'var(--font-ui)',
 };
 
 const sectionStyle: React.CSSProperties = {
@@ -218,7 +218,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
 
       {/* Auto-fill notice */}
       {autoFilled && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 6, background: 'rgba(0,229,160,0.06)', border: '1px solid rgba(0,229,160,0.15)', fontSize: 12, color: 'var(--green)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 'var(--r-sm)', background: 'rgba(0,229,160,0.06)', border: '1px solid rgba(0,229,160,0.15)', fontSize: 12, color: 'var(--green)' }}>
           ✓ Auto-filled from search
         </div>
       )}
@@ -248,7 +248,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
           value={author}
           onChange={e => setAuthor(e.target.value)}
           placeholder="Author name"
-          style={{ ...inputStyle, border: `1px solid ${errors.author ? '#ff4d6a' : 'var(--card-border)'}` }}
+          style={{ ...inputStyle, border: `1px solid ${errors.author ? '#ff4d6a' : 'var(--glass-stroke)'}` }}
         />
         {errors.author && <p style={errStyle}>{errors.author}</p>}
       </div>
@@ -280,7 +280,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
             onChange={e => setPages(e.target.value.replace(/\D/g, ''))}
             placeholder="320"
             maxLength={6}
-            style={{ ...inputStyle, border: `1px solid ${errors.pages ? '#ff4d6a' : 'var(--card-border)'}` }}
+            style={{ ...inputStyle, border: `1px solid ${errors.pages ? '#ff4d6a' : 'var(--glass-stroke)'}` }}
           />
         </div>
         <div>
@@ -315,7 +315,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
               value={dateStarted}
               max={status === 'finished' ? dateFinished || today : today}
               onChange={e => setDateStarted(e.target.value)}
-              style={{ ...inputStyle, border: `1px solid ${errors.dateStarted ? '#ff4d6a' : 'var(--card-border)'}` }}
+              style={{ ...inputStyle, border: `1px solid ${errors.dateStarted ? '#ff4d6a' : 'var(--glass-stroke)'}` }}
             />
             {errors.dateStarted && <p style={errStyle}>{errors.dateStarted}</p>}
           </div>
@@ -327,7 +327,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
                 value={dateFinished}
                 max={today}
                 onChange={e => setDateFinished(e.target.value)}
-                style={{ ...inputStyle, border: `1px solid ${errors.date ? '#ff4d6a' : 'var(--card-border)'}` }}
+                style={{ ...inputStyle, border: `1px solid ${errors.date ? '#ff4d6a' : 'var(--glass-stroke)'}` }}
               />
               {errors.date && <p style={errStyle}>{errors.date}</p>}
             </div>
@@ -357,7 +357,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
           fontSize: 12,
           cursor: 'pointer',
           minHeight: 44,
-          fontFamily: "'JetBrains Mono', monospace",
+          fontFamily: 'var(--font-ui)',
           textAlign: 'left' }}
       >
         {showMore ? '▾ Less options' : '▸ More options (language, notes)'}
@@ -420,7 +420,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
       )}
 
       {/* Buttons */}
-      <div style={{ display: 'flex', gap: 10, position: 'sticky', bottom: -20, background: 'var(--bg2)', padding: '8px 0 20px', marginBottom: -20 }}>
+      <div style={{ display: 'flex', gap: 10, position: 'sticky', bottom: -20, background: 'var(--glass-menu)', borderTop: '1px solid var(--border)', padding: '10px 16px 20px', margin: '0 -16px -20px' }}>
         <button
           type="submit"
           className="btn-primary"

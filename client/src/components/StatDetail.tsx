@@ -127,8 +127,8 @@ function StatDetail({ stat, books, onClose }: Props) {
     <ModalPortal><div className="modal-overlay" onClick={onClose}>
       <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: 460, padding: 0, overflow: 'hidden' }}>
         {/* Header */}
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--card-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontFamily: "'Libre Baskerville', serif", fontSize: 14, color: 'var(--text)' }}>{content.title}</span>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--glass-stroke)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--text)' }}>{content.title}</span>
           <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 20, lineHeight: 1 }}>×</button>
         </div>
 
@@ -146,15 +146,15 @@ function StatDetail({ stat, books, onClose }: Props) {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     padding: '8px 10px',
-                    borderRadius: 4,
-                    background: row.value ? 'var(--border)' : 'transparent',
+                    borderRadius: 'var(--r-sm)',
+                    background: row.value ? 'var(--fill-1)' : 'transparent',
                     gap: 12 }}
                 >
                   <span style={{
                     fontSize: row.value ? 12 : 11,
                     color: row.value ? 'var(--text)' : 'var(--text2)',
                     fontWeight: row.value ? 600 : 400,
-                    fontFamily: row.value ? "'JetBrains Mono', monospace" : "'JetBrains Mono', monospace",
+                    fontFamily: 'var(--font-ui)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
@@ -162,7 +162,7 @@ function StatDetail({ stat, books, onClose }: Props) {
                     paddingLeft: row.value ? 0 : 8 }}>
                     {row.label}
                   </span>
-                  <span style={{ fontSize: 11, color: 'var(--gold)', flexShrink: 0, fontFamily: "'JetBrains Mono', monospace" }}>
+                  <span style={{ fontSize: 11, color: 'var(--gold)', flexShrink: 0, fontFamily: 'var(--font-ui)', fontVariantNumeric: 'tabular-nums' }}>
                     {row.value}
                   </span>
                 </div>
