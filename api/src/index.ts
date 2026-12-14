@@ -15,6 +15,49 @@ import { sanitize, safePages, safeDate, safeDaysBetween, safeIsbn, safeWorkKey, 
 import { createLoginThrottle } from './shared/loginThrottle.js';
 import { computeAchievements, type AchievementStats } from './shared/achievements.js';
 
+function cleanFormat(value: unknown): 'paper' | 'ebook' | 'audio' | null {
+  return value === 'paper' || value === 'ebook' || value === 'audio' ? value : null;
+}
+
+function cleanSeriesIndex(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 999
+    && Math.round(value * 10) / 10 === value ? value : null;
+}
+
+function cleanTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map(tag => sanitize(tag).toLowerCase().slice(0, 40)).filter(Boolean))].slice(0, 20);
+}
+
+class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
+function cleanPastReads(value: unknown): { date_started: string | null; date_finished: string; rating: number | null }[] {
+  if (!Array.isArray(value)) return [];
+  if (value.length > 100) throw new ValidationError('past_reads cannot exceed 100 reads');
+  return value.flatMap(entry => {
+    if (!entry || typeof entry !== 'object') return [];
+    const date_finished = safeDate(entry.date_finished);
+    const date_started = safeDate(entry.date_started);
+    if (!date_finished || (entry.date_started != null && !date_started)
+      || (date_started && date_started > date_finished)) return [];
+    const rating = typeof entry.rating === 'number' && Number.isInteger(entry.rating)
+      && entry.rating >= 1 && entry.rating <= 5 ? entry.rating : null;
+    return [{ date_started, date_finished, rating }];
+  }).sort((a, b) => a.date_finished.localeCompare(b.date_finished));
+}
+
+function parseArray(value: unknown): unknown[] {
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return []; }
+  }
+  return Array.isArray(value) ? value : [];
+}
+
 function safeId(id: unknown): number | null {
   const n = Number(id);
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -31,6 +74,7 @@ function safeCoverUrl(url: unknown): string | null {
 // Log the real error server-side, return a generic message to the client so
 // internal details (schema, file paths, stack) are never leaked.
 function sendServerError(res: Response, err: unknown): void {
+  if (err instanceof ValidationError) { res.status(400).json({ error: err.message }); return; }
   console.error('[server error]', err instanceof Error ? err.stack || err.message : err);
   res.status(500).json({ error: 'Internal server error' });
 }
@@ -117,7 +161,8 @@ db.exec(`
 try { db.exec(`ALTER TABLE books ADD COLUMN user_id INTEGER DEFAULT 1`); } catch (_) { /* column already exists */ }
 // Migration: add token_version column for JWT revocation on password change
 try { db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0'); } catch (_e) { /* already exists */ }
-for (const column of ['current_page INTEGER', 'isbn TEXT', 'openlibrary_key TEXT']) {
+for (const column of ['current_page INTEGER', 'isbn TEXT', 'openlibrary_key TEXT', 'format TEXT', 'series TEXT', 'series_index REAL',
+  "tags TEXT NOT NULL DEFAULT '[]'", "past_reads TEXT NOT NULL DEFAULT '[]'"]) {
   try { db.exec(`ALTER TABLE books ADD COLUMN ${column}`); } catch (_e) { /* already exists */ }
 }
 try { db.exec('ALTER TABLE users ADD COLUMN reading_goal INTEGER NOT NULL DEFAULT 12'); } catch (_e) { /* already exists */ }
@@ -133,11 +178,14 @@ interface BookRow {
   current_page: number | null; isbn: string | null; openlibrary_key: string | null;
   language: string | null; cover_url: string | null; description: string | null;
   date_started: string | null; date_finished: string | null;
+  format: string | null; series: string | null; series_index: number | null; tags: string; past_reads: string;
   planned_date: string | null; notes: string | null;
   created_at: string; updated_at: string; user_id?: number;
 }
 
-// toBook was a no-op identity — removed; inline casts used where needed
+function toBook(book: BookRow) {
+  return { ...book, tags: parseArray(book.tags), past_reads: parseArray(book.past_reads) };
+}
 
 // ── Auth Routes ──────────────────────────────────────────────────────────────
 
@@ -300,43 +348,51 @@ app.get('/api/stats', requireAuth, (req: AuthRequest, res: Response) => {
     const userId = req.userId;
     const p = { userId };
 
+    // Restrict both halves to this user; malformed history must never break json_each.
+    const historyJson = "CASE WHEN json_valid(past_reads) THEN CASE WHEN json_type(past_reads)='array' THEN past_reads ELSE '[]' END ELSE '[]' END";
+    const distinctFinished = `(status='finished' OR json_array_length(${historyJson}) > 0)`;
+    const readsCTE = `WITH reads AS (
+      SELECT pages, date_started, date_finished, 0 AS is_past FROM books
+      WHERE user_id = $userId AND status='finished' AND date_finished IS NOT NULL
+      UNION ALL
+      SELECT b.pages, json_extract(h.value, '$.date_started'), json_extract(h.value, '$.date_finished'), 1
+      FROM books b, json_each(${historyJson}) h
+      WHERE b.user_id = $userId AND h.type='object'
+    )`;
+    const readTotals = db.prepare(`${readsCTE}
+      SELECT COUNT(*) AS total_reads, COALESCE(SUM(is_past), 0) AS rereads_count,
+        COALESCE(SUM(CASE WHEN substr(date_finished,1,4)=$year THEN 1 ELSE 0 END), 0) AS reading_goal_progress,
+        COALESCE(SUM(CASE WHEN pages > 0 AND julianday(date_finished)-julianday(date_started) BETWEEN 0 AND 3650 THEN pages ELSE 0 END), 0) AS pace_pages,
+        COALESCE(SUM(CASE WHEN pages > 0 AND julianday(date_finished)-julianday(date_started) BETWEEN 0 AND 3650 THEN julianday(date_finished)-julianday(date_started) ELSE 0 END), 0) AS pace_days,
+        COALESCE(MIN(CASE WHEN julianday(date_finished)-julianday(date_started) >= 0 THEN julianday(date_finished)-julianday(date_started) END), 999) AS fastest_finish,
+        COALESCE(MAX(CASE WHEN julianday(date_finished)-julianday(date_started) BETWEEN 0 AND 3650 THEN julianday(date_finished)-julianday(date_started) END), 0) AS slowest_finish
+      FROM reads`).get({ ...p, year: String(new Date().getFullYear()) }) as {
+        total_reads: number; rereads_count: number; reading_goal_progress: number; pace_pages: number; pace_days: number; fastest_finish: number; slowest_finish: number;
+      };
+    const goal = db.prepare('SELECT reading_goal FROM users WHERE id=?').get(userId) as { reading_goal: number };
+
     // ── Query 1: Master stats — single conditional-aggregation query (~17 scalar values) ──
-    const m = db.prepare(`
+    const m = db.prepare(`${readsCTE}
       SELECT
         COUNT(*) as total,
-        SUM(CASE WHEN status='finished' THEN 1 ELSE 0 END) as finished,
+        COALESCE(SUM(CASE WHEN ${distinctFinished} THEN 1 ELSE 0 END), 0) as finished,
         SUM(CASE WHEN status='reading' THEN 1 ELSE 0 END) as reading,
         SUM(CASE WHEN status='planned' THEN 1 ELSE 0 END) as planned,
         SUM(CASE WHEN status='abandoned' THEN 1 ELSE 0 END) as abandoned,
-        COALESCE(SUM(CASE WHEN status='finished' AND pages > 0 THEN pages END), 0) as total_pages,
-        COALESCE(AVG(CASE WHEN status='finished' AND pages > 0 THEN pages END), 0) as avg_pages,
+        COALESCE(SUM(CASE WHEN ${distinctFinished} AND pages > 0 THEN pages END), 0) as total_pages,
+        COALESCE(AVG(CASE WHEN ${distinctFinished} AND pages > 0 THEN pages END), 0) as avg_pages,
         COALESCE(AVG(CASE WHEN status='finished' AND rating IS NOT NULL THEN rating END), 0) as avg_rating,
         SUM(CASE WHEN status='finished' AND rating IS NOT NULL THEN 1 ELSE 0 END) as rated,
         SUM(CASE WHEN status='finished' AND rating >= 4 THEN 1 ELSE 0 END) as high_ratings,
-        COALESCE(MAX(CASE WHEN status='finished' AND pages > 0 THEN pages ELSE 0 END), 0) as longest_book,
-        COALESCE(MIN(CASE WHEN status='finished' AND pages > 0 THEN pages END), 0) as shortest_book,
+        COALESCE(MAX(CASE WHEN ${distinctFinished} AND pages > 0 THEN pages ELSE 0 END), 0) as longest_book,
+        COALESCE(MIN(CASE WHEN ${distinctFinished} AND pages > 0 THEN pages END), 0) as shortest_book,
         COALESCE(MAX(CASE WHEN status='finished' AND rating IS NOT NULL THEN rating ELSE 0 END), 0) as top_rated,
-        COALESCE(SUM(CASE WHEN status='finished' AND date_started IS NOT NULL AND date_finished IS NOT NULL
-          AND julianday(date_finished) - julianday(date_started) BETWEEN 0 AND 3650
-          AND pages IS NOT NULL AND pages > 0
-        THEN pages ELSE 0 END), 0) as pace_pages,
-        COALESCE(SUM(CASE WHEN status='finished' AND date_started IS NOT NULL AND date_finished IS NOT NULL
-          AND julianday(date_finished) - julianday(date_started) BETWEEN 0 AND 3650
-          AND pages IS NOT NULL AND pages > 0
-        THEN julianday(date_finished) - julianday(date_started) ELSE 0 END), 0) as pace_days,
-        COALESCE(MIN(CASE WHEN status='finished' AND date_started IS NOT NULL AND date_finished IS NOT NULL
-          AND julianday(date_finished) - julianday(date_started) >= 0
-        THEN julianday(date_finished) - julianday(date_started) END), 999) as fastest_finish,
-        COALESCE(MAX(CASE WHEN status='finished' AND date_started IS NOT NULL AND date_finished IS NOT NULL
-          AND julianday(date_finished) - julianday(date_started) BETWEEN 0 AND 3650
-        THEN julianday(date_finished) - julianday(date_started) END), 0) as slowest_finish,
         (SELECT GROUP_CONCAT(DISTINCT substr(date_finished,1,7))
-         FROM books WHERE user_id = $userId AND status='finished' AND date_finished IS NOT NULL) as finished_months,
+         FROM reads) as finished_months,
         (SELECT COUNT(DISTINCT author)
-         FROM books WHERE user_id = $userId AND status='finished' AND author IS NOT NULL AND author != '') as author_count,
+         FROM books WHERE user_id = $userId AND ${distinctFinished} AND author IS NOT NULL AND author != '') as author_count,
         (SELECT COALESCE(MAX(cnt), 0) FROM (
-          SELECT COUNT(*) as cnt FROM books
-          WHERE user_id = $userId AND status='finished' AND date_finished IS NOT NULL
+          SELECT COUNT(*) as cnt FROM reads
           GROUP BY substr(date_finished,1,7)
         )) as max_per_month
       FROM books WHERE user_id = $userId
@@ -344,14 +400,13 @@ app.get('/api/stats', requireAuth, (req: AuthRequest, res: Response) => {
       total: number; finished: number; reading: number; planned: number; abandoned: number;
       total_pages: number; avg_pages: number; avg_rating: number; rated: number; high_ratings: number;
       longest_book: number; shortest_book: number; top_rated: number;
-      pace_pages: number; pace_days: number; fastest_finish: number; slowest_finish: number;
       finished_months: string | null; author_count: number; max_per_month: number;
     };
 
     // ── Query 2: Genre distribution ──
     const genreRows = db.prepare(`
       SELECT genre, COUNT(*) as count FROM books
-      WHERE user_id = $userId AND status='finished' AND genre IS NOT NULL
+      WHERE user_id = $userId AND ${distinctFinished} AND genre IS NOT NULL
       GROUP BY genre ORDER BY count DESC
     `).all(p) as { genre: string; count: number }[];
     const genreDistribution = genreRows.map(g => ({ genre: g.genre, count: g.count }));
@@ -367,24 +422,21 @@ app.get('/api/stats', requireAuth, (req: AuthRequest, res: Response) => {
     const ratingMap = new Map(ratingRows.map(r => [r.rating, r.count]));
     const ratingDist = [1, 2, 3, 4, 5].map(star => ({ rating: star, count: ratingMap.get(star) || 0 }));
 
-    // ── Query 4: Monthly stats — one query replaces books-per-month, pages-per-month, avg-rating-over-time, pace-over-time ──
-    const monthRows = db.prepare(`
+    // ── Query 4: Monthly reads, pages and pace (ratings remain current-book only) ──
+    const monthRows = db.prepare(`${readsCTE}
       SELECT
         substr(date_finished,1,7) as month,
         COUNT(*) as books_count,
         COALESCE(SUM(CASE WHEN pages > 0 THEN pages ELSE 0 END), 0) as total_pages,
-        AVG(CASE WHEN rating IS NOT NULL THEN rating END) as avg_rating,
         AVG(CASE WHEN julianday(date_finished) - julianday(date_started) BETWEEN 0 AND 3650
           THEN julianday(date_finished) - julianday(date_started) END) as avg_days
-      FROM books
-      WHERE user_id = $userId AND status='finished' AND date_finished IS NOT NULL
+      FROM reads
       GROUP BY month ORDER BY month
-    `).all(p) as { month: string; books_count: number; total_pages: number; avg_rating: number | null; avg_days: number | null }[];
+    `).all(p) as { month: string; books_count: number; total_pages: number; avg_days: number | null }[];
 
     // ── Query 5: Reading calendar ──
-    const calendarRows = db.prepare(`
-      SELECT date_finished, COUNT(*) as count FROM books
-      WHERE user_id = $userId AND status='finished' AND date_finished IS NOT NULL
+    const calendarRows = db.prepare(`${readsCTE}
+      SELECT date_finished, COUNT(*) as count FROM reads
       GROUP BY date_finished ORDER BY date_finished
     `).all(p) as { date_finished: string; count: number }[];
 
@@ -411,13 +463,16 @@ app.get('/api/stats', requireAuth, (req: AuthRequest, res: Response) => {
       }
     }
     const currentStreak = streakWithGrace;
-    const avgDaysToFinish = m.pace_days > 0 ? Math.round(m.pace_pages / m.pace_days) : null;
+    const avgDaysToFinish = readTotals.pace_days > 0 ? Math.round(readTotals.pace_pages / readTotals.pace_days) : null;
     const mindSharpness = Math.min(100, Math.round(Math.sqrt(finished) * 10));
     const completionRate = (finished + m.abandoned) > 0 ? finished / (finished + m.abandoned) : 1;
 
     const booksPerMonth = monthRows.map(r => ({ month: r.month, count: r.books_count }));
     const pagesPerMonth = monthRows.filter(r => r.total_pages > 0).map(r => ({ month: r.month, total: r.total_pages }));
-    const avgRatingOverTime = monthRows.filter(r => r.avg_rating != null).map(r => ({ month: r.month, avg_rating: Math.round(r.avg_rating! * 10) / 10 }));
+    const ratingMonths = db.prepare(`SELECT substr(date_finished,1,7) AS month, AVG(rating) AS avg_rating
+      FROM books WHERE user_id=$userId AND status='finished' AND date_finished IS NOT NULL AND rating IS NOT NULL
+      GROUP BY month ORDER BY month`).all(p) as { month: string; avg_rating: number }[];
+    const avgRatingOverTime = ratingMonths.map(r => ({ month: r.month, avg_rating: Math.round(r.avg_rating * 10) / 10 }));
     const paceOverTime = monthRows.map(r => ({ month: r.month, avg_days: Math.round((r.avg_days || 0) * 10) / 10 }));
     const readingCalendar = calendarRows.map(r => ({ date: r.date_finished, count: r.count }));
 
@@ -433,8 +488,8 @@ app.get('/api/stats', requireAuth, (req: AuthRequest, res: Response) => {
       shortestBook: m.shortest_book,
       planned: m.planned,
       total,
-      fastestFinish: m.fastest_finish,
-      slowestFinish: m.slowest_finish,
+      fastestFinish: readTotals.fastest_finish,
+      slowestFinish: readTotals.slowest_finish,
       maxPerMonth: m.max_per_month,
       completionRate,
       maxGenreCount,
@@ -445,6 +500,8 @@ app.get('/api/stats', requireAuth, (req: AuthRequest, res: Response) => {
 
     res.json({
       total_books: total, total_finished: finished, currently_reading: m.reading,
+      total_reads: readTotals.total_reads, rereads_count: readTotals.rereads_count,
+      reading_goal: goal.reading_goal, reading_goal_progress: readTotals.reading_goal_progress,
       total_pages: totalPages, avg_pages: avgPages,
       global_avg_rating: globalAvgRating, current_streak: currentStreak,
       reading_streak: currentStreak,
@@ -519,7 +576,7 @@ app.get('/api/books', requireAuth, (req: AuthRequest, res: Response) => {
     sql += ' LIMIT ? OFFSET ?';
     params.push(limit, offset);
 
-    res.json(db.prepare(sql).all(...params) as BookRow[]);
+    res.json((db.prepare(sql).all(...params) as BookRow[]).map(toBook));
   } catch (err: unknown) {
     sendServerError(res, err);
   }
@@ -530,7 +587,7 @@ app.post('/api/books', requireAuth, (req: AuthRequest, res: Response) => {
     const {
       title, author, status, rating, pages, genre, language,
       cover_url, description, date_started, date_finished, planned_date, notes,
-      current_page, isbn, openlibrary_key,
+      current_page, isbn, openlibrary_key, format, series, series_index, tags, past_reads,
     } = req.body;
 
     // Validation
@@ -574,8 +631,8 @@ app.post('/api/books', requireAuth, (req: AuthRequest, res: Response) => {
     const cleanPages = safePages(pages);
 
     const stmt = db.prepare(`
-      INSERT INTO books (user_id,title,author,status,rating,pages,genre,language,cover_url,description,date_started,date_finished,planned_date,notes,current_page,isbn,openlibrary_key)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+      INSERT INTO books (user_id,title,author,status,rating,pages,genre,language,cover_url,description,date_started,date_finished,planned_date,notes,current_page,isbn,openlibrary_key,format,series,series_index,tags,past_reads)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const result = stmt.run(
       req.userId,
       cleanTitle, cleanAuthor || null, s, cleanRating, cleanPages,
@@ -584,8 +641,10 @@ app.post('/api/books', requireAuth, (req: AuthRequest, res: Response) => {
       cleanDesc || null, cleanDateStarted, cleanDateFinished,
       safeDate(planned_date),
       cleanNotes || null, safeCurrentPage(current_page, cleanPages), safeIsbn(isbn), safeWorkKey(openlibrary_key),
+      cleanFormat(format), sanitize(series).slice(0, 200) || null, cleanSeriesIndex(series_index),
+      JSON.stringify(cleanTags(tags)), JSON.stringify(cleanPastReads(past_reads)),
     );
-    res.status(201).json(db.prepare('SELECT * FROM books WHERE id=?').get(result.lastInsertRowid) as BookRow);
+    res.status(201).json(toBook(db.prepare('SELECT * FROM books WHERE id=?').get(result.lastInsertRowid) as BookRow));
   } catch (err: unknown) {
     sendServerError(res, err);
   }
@@ -597,7 +656,7 @@ app.get('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
     if (!id) { res.status(400).json({ error: 'Invalid book ID' }); return; }
     const book = db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow | undefined;
     if (!book) { res.status(404).json({ error: 'Book not found' }); return; }
-    res.json(book);
+    res.json(toBook(book));
   } catch (err: unknown) {
     sendServerError(res, err);
   }
@@ -614,7 +673,7 @@ app.patch('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
     const {
       title, author, status, rating, pages, genre, language,
       cover_url, description, date_started, date_finished, planned_date, notes,
-      current_page, isbn, openlibrary_key,
+      current_page, isbn, openlibrary_key, format, series, series_index, tags, past_reads,
     } = req.body;
 
     const cleanTitle = title !== undefined
@@ -659,7 +718,7 @@ app.patch('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
     db.prepare(`
       UPDATE books SET title=?,author=?,status=?,rating=?,pages=?,genre=?,language=?,
       cover_url=?,description=?,date_started=?,date_finished=?,planned_date=?,notes=?,current_page=?,isbn=?,openlibrary_key=?,
-      updated_at=datetime('now') WHERE id=?`)
+      format=?,series=?,series_index=?,tags=?,past_reads=?,updated_at=datetime('now') WHERE id=?`)
       .run(
         cleanTitle, cleanAuthor ?? null, s, cleanRating, cleanPages,
         genre !== undefined ? (sanitize(genre ?? '') || null) : existing.genre,
@@ -672,10 +731,15 @@ app.patch('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
         current_page !== undefined ? safeCurrentPage(current_page, cleanPages) : safeCurrentPage(existing.current_page, cleanPages),
         isbn !== undefined ? safeIsbn(isbn) : existing.isbn,
         openlibrary_key !== undefined ? safeWorkKey(openlibrary_key) : existing.openlibrary_key,
+        format !== undefined ? cleanFormat(format) : existing.format,
+        series !== undefined ? sanitize(series).slice(0, 200) || null : existing.series,
+        series_index !== undefined ? cleanSeriesIndex(series_index) : existing.series_index,
+        tags !== undefined ? JSON.stringify(cleanTags(tags)) : existing.tags,
+        past_reads !== undefined ? JSON.stringify(cleanPastReads(past_reads)) : existing.past_reads,
         id,
       );
 
-    res.json(db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow);
+    res.json(toBook(db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow));
   } catch (err: unknown) {
     sendServerError(res, err);
   }
@@ -692,7 +756,7 @@ app.put('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
     const {
       title, author, status, rating, pages, genre, language,
       cover_url, description, date_started, date_finished, planned_date, notes,
-      current_page, isbn, openlibrary_key,
+      current_page, isbn, openlibrary_key, format, series, series_index, tags, past_reads,
     } = req.body;
 
     const cleanTitle = sanitize(title ?? '');
@@ -716,7 +780,7 @@ app.put('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
     db.prepare(`
       UPDATE books SET title=?,author=?,status=?,rating=?,pages=?,genre=?,language=?,
       cover_url=?,description=?,date_started=?,date_finished=?,planned_date=?,notes=?,current_page=?,isbn=?,openlibrary_key=?,
-      updated_at=datetime('now') WHERE id=?`)
+      format=?,series=?,series_index=?,tags=?,past_reads=?,updated_at=datetime('now') WHERE id=?`)
       .run(
         cleanTitle, cleanAuthor, s,
         rating !== undefined && rating !== '' && rating != null
@@ -729,10 +793,12 @@ app.put('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
         safeDate(planned_date),
         sanitize(notes ?? '').slice(0, MAX_NOTES) || null,
         safeCurrentPage(current_page, safePages(pages)), safeIsbn(isbn), safeWorkKey(openlibrary_key),
+        cleanFormat(format), sanitize(series).slice(0, 200) || null, cleanSeriesIndex(series_index),
+        JSON.stringify(cleanTags(tags)), JSON.stringify(cleanPastReads(past_reads)),
         id,
       );
 
-    res.json(db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow);
+    res.json(toBook(db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow));
   } catch (err: unknown) {
     sendServerError(res, err);
   }

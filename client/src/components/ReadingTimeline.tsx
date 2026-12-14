@@ -1,3 +1,4 @@
+import { readsOf } from '../lib/bookFields';
 import type { Book } from '../types';
 
 interface Props { books: Book[]; }
@@ -6,10 +7,10 @@ function formatMonth(dateStr: string): string {
   return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
-function groupByMonth(books: Book[]): Map<string, Book[]> {
-  const map = new Map<string, Book[]>();
-  for (const b of books) {
-    if (!b.date_finished) continue;
+type TimelineRead = Book & { isReread: boolean };
+function groupByMonth(books: Book[]): Map<string, TimelineRead[]> {
+  const map = new Map<string, TimelineRead[]>();
+  for (const b of books.flatMap(book => readsOf(book).map(read => ({ ...book, ...read })))) {
     const k = b.date_finished.substring(0, 7);
     if (!map.has(k)) map.set(k, []);
     map.get(k)!.push(b);
@@ -18,12 +19,13 @@ function groupByMonth(books: Book[]): Map<string, Book[]> {
 }
 
 function getUndated(books: Book[]): Book[] {
-  return books.filter(b => !b.date_finished);
+  return books.filter(b => b.status !== 'finished' || !b.date_finished);
 }
 
 export default function ReadingTimeline({ books }: Props) {
   const grouped = groupByMonth(books);
   const undated = getUndated(books);
+  const readCount = [...grouped.values()].reduce((count, reads) => count + reads.length, 0);
 
   if (!books.length) {
     return (
@@ -38,7 +40,7 @@ export default function ReadingTimeline({ books }: Props) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div>
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 15, color: 'var(--text)' }}>Reading Timeline</div>
-        <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{books.length} books across {grouped.size} months</div>
+        <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{readCount} reads across {grouped.size} months</div>
       </div>
 
       {[...grouped.entries()].map(([month, monthBooks], idx) => (
@@ -57,13 +59,14 @@ export default function ReadingTimeline({ books }: Props) {
 
           {/* Books */}
           <div style={{ marginLeft: 16, borderLeft: '1px solid var(--glass-stroke)', paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {monthBooks.map((book) => (
-              <div key={book.id} className="book-card" style={{ padding: '10px 14px' }}>
+            {monthBooks.map((book, readIndex) => (
+              <div key={`${book.id}-${readIndex}`} className="book-card" style={{ padding: '10px 14px' }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                   <span style={{ fontSize: 16 }}>📖</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{book.title}</div>
                     <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{book.author}</div>
+                    {book.isReread && <span className="badge-gold">Re-read</span>}
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     {book.rating ? (

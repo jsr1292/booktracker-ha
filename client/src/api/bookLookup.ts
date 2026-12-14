@@ -11,6 +11,8 @@ export interface BookResult {
   coverUrl: string | null;
   isbn: string | null;
   language: string | null;
+  series?: string | null;
+  seriesIndex?: number | null;
 }
 
 function fromOpenLibrary(r: ol.OLSearchResult): BookResult {
@@ -27,7 +29,8 @@ export async function lookupISBN(isbn: string): Promise<BookResult | null> {
   if (!hit) return null;
   return { key: hit.workKey, title: hit.title, author: hit.author, pages: hit.pages,
     genre: hit.genre, coverUrl: hit.coverUrl, isbn: normalized, language: hit.language,
-    description: hit.description };
+    description: hit.description,
+    series: hit.series ?? null, seriesIndex: hit.seriesIndex ?? null };
 }
 
 export async function searchBooks(query: string): Promise<BookResult[]> {

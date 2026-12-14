@@ -4,14 +4,15 @@
  * All writes go to the server first, then update IndexedDB on success.
  * Falls back to IndexedDB only when the server is unreachable.
  *
- * NOTE: Validation helpers (sanitize, safePages, safeDate, safeDaysBetween,
- * VALID_STATUSES, MAX_NOTES) are duplicated here and in api/src/shared/validation.ts.
+ * NOTE: Validation helpers here and in bookFields.ts mirror the API validation.
  * The client cannot import from the server module directly, so it keeps its own copy.
  */
 
 import Dexie, { type Table } from 'dexie';
 import type { Book, Stats as AppStats } from '../types';
 import { isLoggedIn } from './auth';
+import { localDateISO } from './utils';
+import { normalizeBook, sanitize, safeDate, cleanPastReads, cleanTags, readsOf, countReadsInYear } from './bookFields';
 
 // ── Dexie database ────────────────────────────────────────────────────────
 // Server-first architecture: IndexedDB uses server IDs as primary key.
@@ -28,6 +29,15 @@ class BookTrackerDB extends Dexie {
     this.version(2).stores({
       books: 'id, title, author, status, rating, pages, genre, language, date_started, date_finished, created_at',
     });
+    this.version(3).stores({
+      books: 'id, title, author, status, rating, pages, genre, language, date_started, date_finished, created_at, *tags',
+    }).upgrade(tx => tx.table('books').toCollection().modify(book => {
+      Object.assign(book, normalizeBook(book));
+    }));
+    this.books.hook('reading', book => book ? normalizeBook(book) : book);
+    this.books.hook('creating', () => { markStatsDirty(); });
+    this.books.hook('updating', () => { markStatsDirty(); });
+    this.books.hook('deleting', () => { markStatsDirty(); });
   }
 }
 
@@ -37,22 +47,6 @@ export const db = new BookTrackerDB();
 export type { Stats, Achievement } from '../types';
 
 // ── Helpers (mirrors server-side sanitisation) ──────────────────────────
-
-/**
- * Strip HTML from plain-text fields as defense-in-depth (React escapes on render).
- * Tags are stripped in a loop so nested/split constructs like "<<div>" can't survive.
- * NOTE: keep byte-identical with the copy in api/src/shared/validation.ts.
- */
-function sanitize(str: unknown): string {
-  if (typeof str !== 'string') return '';
-  let out = str;
-  let prev: string;
-  do { prev = out; out = out.replace(/<[^>]*>/g, ''); } while (out !== prev);
-  return out
-    .replace(/\bon\w+\s*=\s*\S+/gi, '')
-    .replace(/javascript\s*:/gi, '')
-    .trim();
-}
 
 /** Clamp pages to positive integer, null if invalid */
 function safePages(pages: unknown): number | null {
@@ -75,15 +69,6 @@ function safeCurrentPage(value: unknown, pages: number | null | undefined): numb
   return Number.isSafeInteger(page) && page > 0 ? (pages ? (pages >= 1 ? Math.min(page, Math.floor(pages)) : null) : page) : null;
 }
 
-/** Return null if date is invalid; only accept YYYY-MM-DD format */
-function safeDate(dateStr: unknown): string | null {
-  if (typeof dateStr !== 'string' || !dateStr) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
-  const d = new Date(dateStr + 'T00:00:00');
-  if (isNaN(d.getTime())) return null;
-  return dateStr;
-}
-
 /** Return positive number of days between dates, null if invalid */
 function safeDaysBetween(start: string, end: string): number | null {
   const s = new Date(start + 'T00:00:00');
@@ -96,6 +81,15 @@ function safeDaysBetween(start: string, end: string): number | null {
 const VALID_STATUSES = ['reading', 'finished', 'abandoned', 'planned'] as const;
 const MAX_NOTES = 10000;
 
+function newFields(book: Partial<Book>, existing: Partial<Book> = {}) {
+  const fields: Partial<Book> = { ...existing };
+  for (const key of ['format', 'series', 'series_index', 'tags', 'past_reads'] as const) {
+    if (book[key] !== undefined) Object.assign(fields, { [key]: book[key] });
+  }
+  const { format, series, series_index, tags, past_reads } = normalizeBook(fields);
+  return { format, series, series_index, tags, past_reads };
+}
+
 // ── Cache helper ──────────────────────────────────────────────────────────
 
 /** Replace IndexedDB cache with server books, using server IDs directly. */
@@ -103,7 +97,7 @@ async function cacheServerBooks(serverBooks: Array<Record<string, unknown>>): Pr
   // Use bulkPut with overwrite — atomic, no window where cache is empty
   const books = serverBooks.map(sb => {
     const { id, ...bookData } = sb as unknown as { id: number } & Book;
-    return { ...bookData, id } as Book;
+    return normalizeBook({ ...bookData, id });
   });
   await db.books.bulkPut(books);
   // Remove local-only books that are no longer on the server
@@ -179,7 +173,7 @@ export async function getBook(id: number): Promise<Book | undefined> {
   if (isLoggedIn()) {
     try {
       const { fetchServerBook } = await import('./auth');
-      const serverBook = await fetchServerBook(id);
+      const serverBook = normalizeBook(await fetchServerBook(id));
       await db.books.put(serverBook as unknown as Book);
       return serverBook as unknown as Book;
     } catch {
@@ -214,6 +208,7 @@ export async function addBook(data: Omit<Book, 'id' | 'created_at' | 'updated_at
 
   // Prepare the clean book data for both server and local storage
   const cleanBookData = {
+    ...newFields(data),
     title: cleanTitle,
     author: cleanAuthor || null,
     status,
@@ -235,7 +230,7 @@ export async function addBook(data: Omit<Book, 'id' | 'created_at' | 'updated_at
   if (isLoggedIn()) {
     try {
       const { createServerBook } = await import('./auth');
-      const serverBook = await createServerBook(cleanBookData);
+      const serverBook = normalizeBook(await createServerBook(cleanBookData));
 
       // Cache in IndexedDB with server ID
       await db.books.put(serverBook as unknown as Book);
@@ -339,6 +334,7 @@ export async function updateBook(
   const now = new Date().toISOString();
 
   const updateData = {
+    ...newFields(data, existing),
     title: cleanTitle,
     author: cleanAuthor ?? null,
     status: s,
@@ -361,7 +357,9 @@ export async function updateBook(
   if (isLoggedIn()) {
     try {
       const { updateServerBook } = await import('./auth');
-      await updateServerBook(id, updateData);
+      const serverBook = normalizeBook({ ...existing, ...updateData, ...await updateServerBook(id, updateData) });
+      await db.books.put(serverBook);
+      return serverBook;
     } catch (err) {
       throw err instanceof Error ? err : new Error(String(err));
     }
@@ -371,6 +369,20 @@ export async function updateBook(
   await db.books.update(id, updateData);
 
   return (await db.books.get(id))!;
+}
+
+export async function startReread(id: number): Promise<Book> {
+  const book = await getBook(id);
+  if (!book || book.status !== 'finished') throw new Error('Only finished books can be read again');
+  const date_finished = safeDate(book.date_finished);
+  if (!date_finished) throw new Error('A finish date is required before starting a re-read');
+  const date_started = safeDate(book.date_started);
+  if (date_started && date_started > date_finished) throw new Error('date_started cannot be after date_finished');
+  const past_reads = cleanPastReads([...(book.past_reads ?? []), {
+    date_started, date_finished, rating: book.rating ?? null,
+  }]);
+  return updateBook(id, { past_reads, status: 'reading', date_started: localDateISO(),
+    date_finished: null, rating: null, current_page: null });
 }
 
 export async function deleteBook(id: number): Promise<void> {
@@ -417,10 +429,10 @@ async function computeStatsLocal(): Promise<AppStats> {
   const all = await db.books.toArray();
   const total = all.length;
 
-  // Only count books with a valid finish date as truly "finished"
-  const finished = all.filter(b => b.status === 'finished' && b.date_finished);
+  const finished = all.filter(b => b.status === 'finished' || (b.past_reads?.length ?? 0) > 0);
+  const reads = all.flatMap(book => readsOf(book).map(read => ({ ...book, ...read })));
   const reading = all.filter(b => b.status === 'reading');
-  const rated = finished.filter(b => b.rating != null);
+  const rated = all.filter(b => b.status === 'finished' && b.rating != null);
 
   // Safe page sum
   const finishedWithPages = finished.filter(b => b.pages != null && b.pages > 0);
@@ -437,7 +449,7 @@ async function computeStatsLocal(): Promise<AppStats> {
   // so a pattern like Jan→Feb→Apr is still treated as a 3-month streak.
   // This makes achievements achievable for casual readers who occasionally skip a month.
   const monthCounts = new Map<string, number>();
-  for (const b of finished) {
+  for (const b of reads) {
     if (!b.date_finished) continue;
     const m = b.date_finished.substring(0, 7);
     monthCounts.set(m, (monthCounts.get(m) ?? 0) + 1);
@@ -469,7 +481,7 @@ async function computeStatsLocal(): Promise<AppStats> {
   let avgPace: number | null = null;
   {
     const paces: number[] = [];
-    for (const b of finished) {
+    for (const b of reads) {
       if (!b.date_started || !b.date_finished || !b.pages) continue;
       const days = safeDaysBetween(b.date_started, b.date_finished);
       if (days !== null && days > 0) {
@@ -498,7 +510,7 @@ async function computeStatsLocal(): Promise<AppStats> {
 
   // Fast/slow reads for achievements
   const finishTimes: number[] = [];
-  for (const b of finished) {
+  for (const b of reads) {
     if (!b.date_started || !b.date_finished) continue;
     const days = safeDaysBetween(b.date_started, b.date_finished);
     if (days !== null) finishTimes.push(days);
@@ -533,7 +545,7 @@ async function computeStatsLocal(): Promise<AppStats> {
 
   // Books per month
   const booksPerMonth: Record<string, number> = {};
-  for (const b of finished) {
+  for (const b of reads) {
     if (!b.date_finished) continue;
     const m = b.date_finished.substring(0, 7);
     booksPerMonth[m] = (booksPerMonth[m] ?? 0) + 1;
@@ -657,9 +669,31 @@ async function computeStatsLocal(): Promise<AppStats> {
       unlocked: booksWithNotesCount >= 10, progress: Math.min(booksWithNotesCount, 10), target: 10, unit: 'notes' },
   ].map(a => ({ ...a, unlocked_at: null as string | null }));
 
+  const pagesByMonth = new Map<string, number>();
+  const calendar = new Map<string, number>();
+  const paceByMonth = new Map<string, number[]>();
+  for (const read of reads) {
+    const month = read.date_finished.slice(0, 7);
+    if (read.pages && read.pages > 0) pagesByMonth.set(month, (pagesByMonth.get(month) ?? 0) + read.pages);
+    calendar.set(read.date_finished, (calendar.get(read.date_finished) ?? 0) + 1);
+    if (!paceByMonth.has(month)) paceByMonth.set(month, []);
+    if (read.date_started) {
+      const days = (Date.parse(read.date_finished) - Date.parse(read.date_started)) / 86400000;
+      if (days >= 0 && days <= 3650) paceByMonth.get(month)!.push(days);
+    }
+  }
+
   const stats: AppStats = {
     total_books: total,
     total_finished: finished.length,
+    total_reads: reads.length,
+    rereads_count: all.reduce((count, book) => count + (book.past_reads?.length ?? 0), 0),
+    reading_goal_progress: countReadsInYear(all, new Date().getFullYear()),
+    pages_per_month: [...pagesByMonth].sort(([a], [b]) => a.localeCompare(b)).map(([month, total]) => ({ month, total })),
+    reading_calendar: [...calendar].sort(([a], [b]) => a.localeCompare(b)).map(([date, count]) => ({ date, count })),
+    pace_over_time: [...paceByMonth].sort(([a], [b]) => a.localeCompare(b)).map(([month, days]) => ({
+      month, avg_days: days.length ? Math.round(days.reduce((sum, day) => sum + day, 0) / days.length * 10) / 10 : 0,
+    })),
     currently_reading: reading.length,
     total_pages: totalPages,
     avg_pages: avgPages,
@@ -680,30 +714,46 @@ async function computeStatsLocal(): Promise<AppStats> {
 
 // ── Export / Import ─────────────────────────────────────────────────────
 
-export function exportBooks(): void {
-  markStatsDirty();
-  db.books.toArray().then(books => {
-    const json = JSON.stringify(books, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const date = new Date().toISOString().split('T')[0];
-    a.href = url;
-    a.download = `books_export_${date}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  });
+export async function exportBooks(): Promise<void> {
+  const books = await getBooks();
+  const json = JSON.stringify(books, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().split('T')[0];
+  a.href = url;
+  a.download = `books_export_${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function fillEmptyFields(existing: Partial<Book>, incoming: Partial<Book>): Partial<Book> {
   const updates: Partial<Book> = {};
   for (const key of Object.keys(incoming) as (keyof Book)[]) {
-    if (key === 'id' || key === 'created_at') continue;
+    if (key === 'id' || key === 'created_at' || key === 'tags' || key === 'past_reads') continue;
     const value = incoming[key];
     if (value != null && value !== '' && (existing[key] == null || existing[key] === '')) {
       Object.assign(updates, { [key]: value });
     }
   }
+  const old = normalizeBook(existing);
+  const next = normalizeBook(incoming);
+  const tags = cleanTags([...old.tags, ...next.tags]);
+  const history = new Map(old.past_reads.map(read => [JSON.stringify([read.date_started, read.date_finished]), read]));
+  for (const read of next.past_reads) {
+    const key = JSON.stringify([read.date_started, read.date_finished]);
+    if (!history.has(key)) history.set(key, read);
+  }
+  // The merged current read is already counted by readsOf; keep it out of history.
+  // Use the resulting row so an incoming current read that fills empty dates is
+  // also removed from old history, while unrelated earlier reads stay intact.
+  const merged = { ...existing, ...updates };
+  if (merged.status === 'finished' && merged.date_finished) {
+    history.delete(JSON.stringify([safeDate(merged.date_started), safeDate(merged.date_finished)]));
+  }
+  const past_reads = cleanPastReads([...history.values()]);
+  if (JSON.stringify(tags) !== JSON.stringify(old.tags)) updates.tags = tags;
+  if (JSON.stringify(past_reads) !== JSON.stringify(old.past_reads)) updates.past_reads = past_reads;
   return updates;
 }
 
@@ -729,6 +779,7 @@ export async function importBooks(file: File): Promise<{ imported: number; skipp
     try {
       // Explicit fields prevent foreign IDs, ownership and arbitrary properties reaching the API.
       const clean = {
+        ...newFields(book),
         title: sanitize(book.title),
         author: sanitize(book.author) || undefined,
         status: VALID_STATUSES.includes(book.status) ? book.status as Book['status'] : 'reading' as const,
@@ -763,7 +814,7 @@ export async function importBooks(file: File): Promise<{ imported: number; skipp
       } else {
         // Preserve the existing offline export format and IDs, including local metadata.
         const localBook: Partial<Book> = {
-          ...book, title: clean.title, author: clean.author,
+          ...book, ...clean, title: clean.title, author: clean.author,
           description: clean.description, genre: clean.genre, language: clean.language,
           current_page: clean.current_page, isbn: clean.isbn, openlibrary_key: clean.openlibrary_key,
           notes: sanitize(book.notes) || undefined,
@@ -774,7 +825,7 @@ export async function importBooks(file: File): Promise<{ imported: number; skipp
           const updates = fillEmptyFields(existing, localBook);
           if (Object.keys(updates).length) await db.books.update(existing.id!, updates);
         } else {
-          await db.books.add(localBook as Book);
+          await db.books.add(normalizeBook(localBook) as Book);
         }
       }
       imported++;

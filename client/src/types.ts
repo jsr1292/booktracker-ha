@@ -1,3 +1,9 @@
+export interface PastRead {
+  date_started: string | null;
+  date_finished: string;
+  rating: number | null;
+}
+
 export interface Book {
   id?: number; // auto-increment — undefined before insert
   title: string;
@@ -18,6 +24,11 @@ export interface Book {
   current_page?: number | null;
   isbn?: string | null;
   openlibrary_key?: string | null;
+  format?: 'paper' | 'ebook' | 'audio' | null;
+  series?: string | null;
+  series_index?: number | null;
+  tags?: string[];
+  past_reads?: PastRead[];
 }
 
 export interface Achievement {
@@ -35,6 +46,8 @@ export interface Achievement {
 export interface Stats {
   total_books: number;
   total_finished: number;
+  total_reads: number;
+  rereads_count: number;
   currently_reading: number;
   total_pages: number;
   mind_sharpness: number;

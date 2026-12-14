@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { fetchServerBooks } from './auth';
+import { fetchServerBooks, fetchServerBook, createServerBook, updateServerBook } from './auth';
 
 afterEach(() => vi.unstubAllGlobals());
 beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null }));
@@ -46,4 +46,15 @@ test('an exact page of 500 fetches the next empty page', async () => {
   const fetch = mockPages([500, 0]);
   await expect(fetchServerBooks()).resolves.toHaveLength(500);
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+
+test('all book response boundaries normalize old and corrupt fields', async () => {
+  const legacy = { id: 1, title: 'Legacy', status: 'reading', tags: '{broken', past_reads: '{}' };
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200,
+    json: async () => url.includes('?') ? [legacy] : legacy })));
+  for (const result of [await fetchServerBook(1), await createServerBook({ title: 'Legacy', status: 'reading' }),
+    await updateServerBook(1, {}), ...(await fetchServerBooks())]) {
+    expect(result).toMatchObject({ id: 1, format: null, series: null, series_index: null, tags: [], past_reads: [] });
+  }
 });

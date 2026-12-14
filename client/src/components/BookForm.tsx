@@ -4,6 +4,8 @@ import { TitleSearch, useBookSearch } from './TitleSearch';
 import { fetchWorkDetails } from '../lib/openLibrary';
 import type { BookResult } from '../api/bookLookup';
 import { lookupISBN } from '../api/bookLookup';
+import { cleanFormat, cleanSeriesIndex, cleanTags } from '../lib/bookFields';
+import { localDateISO } from '../lib/utils';
 
 const LANGUAGES = [
   'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese',
@@ -28,7 +30,19 @@ export interface BookFormData {
   cover_url: string | null;
   description: string | null;
   notes: string | null;
+  format: 'paper' | 'ebook' | 'audio' | null;
+  series: string | null;
+  series_index: number | null;
+  tags: string[];
 }
+
+type Format = 'paper' | 'ebook' | 'audio';
+const FORMATS: { key: Format; label: string }[] = [
+  { key: 'paper', label: 'Paper' },
+  { key: 'ebook', label: 'Ebook' },
+  { key: 'audio', label: 'Audio' },
+];
+const MAX_TAGS = 20;
 
 interface Props {
   book?: Book;
@@ -36,6 +50,8 @@ interface Props {
   onSave: (data: BookFormData) => Promise<void>;
   onCancel: () => void;
   notice?: string | null;
+  /** Tags already used in the library, offered as suggestions. */
+  tagSuggestions?: string[];
 }
 
 const inputStyle: React.CSSProperties = {
@@ -76,13 +92,13 @@ const sectionStyle: React.CSSProperties = {
   gap: 14,
 };
 
-export default function BookForm({ book, initialData, onSave, onCancel, notice }: Props) {
+export default function BookForm({ book, initialData, onSave, onCancel, notice, tagSuggestions = [] }: Props) {
   const [title, setTitle] = useState(book?.title ?? initialData?.title ?? '');
   const [author, setAuthor] = useState(book?.author ?? initialData?.author ?? '');
   const [status, setStatus] = useState<'reading' | 'finished' | 'abandoned' | 'planned'>(
     book?.status ?? initialData?.status ?? 'reading'
   );
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateISO();
   const [dateFinished, setDateFinished] = useState(
     book?.date_finished ?? initialData?.date_finished ?? today
   );
@@ -107,7 +123,17 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const [showMore, setShowMore] = useState(!!(book?.notes || book?.description || book?.language));
+  const [format, setFormat] = useState<Format | null>(cleanFormat(book?.format ?? initialData?.format));
+  const [series, setSeries] = useState(book?.series ?? initialData?.series ?? '');
+  const [seriesIndex, setSeriesIndex] = useState(
+    (book?.series_index ?? initialData?.series_index)?.toString() ?? ''
+  );
+  const [tags, setTags] = useState<string[]>(cleanTags(book?.tags ?? initialData?.tags));
+  const [tagDraft, setTagDraft] = useState('');
+  // Lookups only pre-fill series when the user hasn't typed one.
+  const seriesEdited = useRef(false);
+  const seriesAutoFilled = useRef(!!initialData?.series || initialData?.series_index != null);
+  const [showMore, setShowMore] = useState(!!(book?.notes || book?.description || book?.language || book?.series || book?.tags?.length));
 
   // When switching to 'reading', auto-fill dateStarted if empty
   useEffect(() => {
@@ -123,14 +149,24 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
   const selectionSeq = useRef(0);
   const genreEdited = useRef(false);
 
+  const fillSeries = (name?: string | null, index?: number | null) => {
+    if (book || seriesEdited.current) return;
+    if (!seriesAutoFilled.current && (series.trim() || seriesIndex.trim())) return;
+    seriesAutoFilled.current = true;
+    setSeries(name ?? '');
+    setSeriesIndex(name && index != null ? String(index) : '');
+  };
+
   useEffect(() => {
     const key = book?.openlibrary_key ?? initialData?.openlibrary_key;
-    if (!key || (book?.genre ?? initialData?.genre) && (book?.description ?? initialData?.description)) return;
+    if (!key || (book?.genre ?? initialData?.genre) && (book?.description ?? initialData?.description) && (book?.series ?? initialData?.series)) return;
     let active = true;
+    const seq = selectionSeq.current;
     fetchWorkDetails(key).then(details => {
-      if (!active) return;
+      if (!active || seq !== selectionSeq.current) return;
       if (!(book?.genre ?? initialData?.genre) && !genreEdited.current) setGenre(details.genre ?? '');
       if (!(book?.description ?? initialData?.description)) setDescription(details.description ?? '');
+      if (!initialData?.series) fillSeries(details.series, details.seriesIndex);
     }).catch(() => {});
     return () => { active = false; };
   }, [book?.openlibrary_key, initialData?.openlibrary_key]);
@@ -149,11 +185,13 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
     setIsbn('');
     setAutoFilled(true);
     setErrors(p => ({ ...p, title: '' }));
+    fillSeries(result.series, result.seriesIndex);
     if (result.key) {
       fetchWorkDetails(result.key).then(details => {
         if (seq !== selectionSeq.current) return;
         if (!genreEdited.current) setGenre(details.genre ?? '');
         setDescription(details.description ?? '');
+        if (details.series) fillSeries(details.series, details.seriesIndex);
       });
     }
   };
@@ -197,6 +235,10 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
         cover_url: coverUrl.trim() || null,
         description: description.trim() || null,
         notes: notes.trim() || null,
+        format,
+        series: series.trim() || null,
+        series_index: series.trim() ? cleanSeriesIndex(seriesIndex.trim() === '' ? null : Number(seriesIndex)) : null,
+        tags: cleanTags([...tags, tagDraft]).slice(0, MAX_TAGS),
         status,
         date_started: status === 'reading' ? (dateStarted || today) : (status === 'finished' ? dateStarted || null : null),
       };
@@ -208,6 +250,15 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
       setSaving(false);
     }
   };
+
+  const addTags = (raw: string[]) => {
+    setTags(prev => cleanTags([...prev, ...raw]).slice(0, MAX_TAGS));
+  };
+  const commitDraft = () => { if (tagDraft.trim()) addTags([tagDraft]); setTagDraft(''); };
+  const draftTerm = tagDraft.trim().toLowerCase();
+  const shownSuggestions = [...new Set(tagSuggestions)]
+    .filter(t => !tags.includes(t) && (!draftTerm || t.includes(draftTerm)))
+    .slice(0, 8);
 
   const errStyle: React.CSSProperties = { fontSize: 12, color: 'var(--red)', marginTop: 2 };
 
@@ -266,6 +317,21 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
             <option value="finished">✅ Finished</option>
             <option value="abandoned">❌ Abandoned</option>
           </select>
+      </div>
+      <div>
+        <span id="format-label" style={labelStyle}>Format</span>
+        <div className="segmented" role="group" aria-labelledby="format-label">
+          {FORMATS.map(f => (
+            <button
+              key={f.key}
+              type="button"
+              className={`segmented-item${format === f.key ? ' active' : ''}`}
+              aria-pressed={format === f.key}
+              style={{ minHeight: 44 }}
+              onClick={() => setFormat(prev => prev === f.key ? null : f.key)}
+            >{f.label}</button>
+          ))}
+        </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <div>
@@ -360,7 +426,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
           fontFamily: 'var(--font-ui)',
           textAlign: 'left' }}
       >
-        {showMore ? '▾ Less options' : '▸ More options (language, notes)'}
+        {showMore ? '▾ Less options' : '▸ More options (series, tags, language, notes)'}
       </button>
 
       {showMore && (
@@ -384,12 +450,93 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice }
                 if (!title.trim()) setTitle(result.title);
                 if (!author.trim()) setAuthor(result.author);
                 setWorkKey(result.key);
+                fillSeries(result.series, result.seriesIndex);
                 setIsbn(result.isbn ?? isbn.trim());
               } catch (error) { setIsbnError(error instanceof Error ? error.message : 'ISBN lookup failed'); }
               finally { setIsbnLoading(false); }
             }}>{isbnLoading ? 'Looking up...' : 'Fill from ISBN'}</button>
             {isbnError && <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>{isbnError}</div>}
           </div>
+          {/* Series */}
+          <div>
+            <span style={labelStyle}>Series</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 84px', gap: 8 }}>
+              <input
+                aria-label="Series name"
+                value={series}
+                maxLength={200}
+                onChange={e => { seriesEdited.current = true; setSeries(e.target.value); }}
+                placeholder="Series name"
+                autoComplete="off"
+                style={{ ...inputStyle, minHeight: 44 }}
+              />
+              <input
+                aria-label="Book number in series"
+                inputMode="decimal"
+                value={seriesIndex}
+                onChange={e => {
+                  const v = e.target.value.replace(',', '.');
+                  if (/^\d{0,3}(\.\d?)?$/.test(v)) { seriesEdited.current = true; setSeriesIndex(v); }
+                }}
+                placeholder="No."
+                autoComplete="off"
+                style={{ ...inputStyle, minHeight: 44 }}
+              />
+            </div>
+          </div>
+
+          {/* Tags */}
+          <div>
+            <label htmlFor="tag-input" style={labelStyle}>Tags</label>
+            {tags.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {tags.map(tag => (
+                  <span key={tag} className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 32, paddingRight: 0 }}>
+                    {tag}
+                    <button
+                      type="button"
+                      aria-label={`Remove tag ${tag}`}
+                      onClick={() => setTags(prev => prev.filter(t => t !== tag))}
+                      style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', minWidth: 44, minHeight: 44, margin: '-6px 0', fontSize: 16, lineHeight: 1 }}
+                    >×</button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <input
+              id="tag-input"
+              value={tagDraft}
+              disabled={tags.length >= MAX_TAGS}
+              onChange={e => {
+                const v = e.target.value;
+                if (!v.includes(',')) { setTagDraft(v); return; }
+                const parts = v.split(',');
+                addTags(parts.slice(0, -1));
+                setTagDraft(parts[parts.length - 1]);
+              }}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitDraft(); } }}
+              onBlur={commitDraft}
+              placeholder={tags.length >= MAX_TAGS ? 'Tag limit reached' : 'Add a tag, press Enter'}
+              autoComplete="off"
+              enterKeyHint="done"
+              style={{ ...inputStyle, minHeight: 44 }}
+            />
+            {shownSuggestions.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {shownSuggestions.map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    className="btn-ghost"
+                    style={{ minHeight: 44, padding: '0 12px', fontSize: 12 }}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => { addTags([t]); setTagDraft(''); }}
+                  >+ {t}</button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Language */}
           <div>
             <label style={labelStyle}>Language</label>

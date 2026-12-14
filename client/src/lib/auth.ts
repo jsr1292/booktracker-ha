@@ -4,6 +4,7 @@
  */
 
 import type { Book } from '../types';
+import { normalizeBook } from './bookFields';
 
 const TOKEN_KEY = 'booktracker_token';
 const USERNAME_KEY = 'booktracker_username';
@@ -168,23 +169,23 @@ export async function fetchServerBooks(): Promise<ServerBook[]> {
   const limit = 500;
   for (let offset = 0; ; offset += limit) {
     const page = await apiFetch<ServerBook[]>(`/api/books?limit=${limit}&offset=${offset}`);
-    books.push(...page);
+    books.push(...page.map(normalizeBook));
     if (page.length < limit) return books;
   }
 }
 
 export async function createServerBook(book: Omit<Book, 'id' | 'created_at' | 'updated_at'>): Promise<ServerBook> {
-  return apiFetch<ServerBook>('/api/books', {
+  return normalizeBook(await apiFetch<ServerBook>('/api/books', {
     method: 'POST',
     body: JSON.stringify(book),
-  });
+  }));
 }
 
 export async function updateServerBook(id: number, book: Partial<Book>): Promise<ServerBook> {
-  return apiFetch<ServerBook>(`/api/books/${id}`, {
+  return normalizeBook(await apiFetch<ServerBook>(`/api/books/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(book),
-  });
+  }));
 }
 
 export async function deleteServerBook(id: number): Promise<void> {
@@ -192,7 +193,7 @@ export async function deleteServerBook(id: number): Promise<void> {
 }
 
 export async function fetchServerBook(id: number): Promise<ServerBook> {
-  return apiFetch<ServerBook>(`/api/books/${id}`);
+  return normalizeBook(await apiFetch<ServerBook>(`/api/books/${id}`));
 }
 
 export async function fetchServerStats(): Promise<Record<string, unknown>> {
