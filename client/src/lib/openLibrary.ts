@@ -268,7 +268,33 @@ export function isSupplementaryTitle(title: string): boolean {
   return /\b(summary|review|analysis|study guide|boxed set|2-book set)\b/i.test(title);
 }
 
-export interface OLWorkDetails { genre: string | null; description: string | null }
+export interface OLSeriesInfo { series: string | null; seriesIndex: number | null }
+
+/**
+ * Best-effort parse of Open Library `series` strings such as "Dune Chronicles ; 1",
+ * "Harry Potter #3" or "Discworld, book 2". Returns the name and, if one is
+ * recognisable, the book number. Never throws.
+ */
+export function parseSeries(raw: unknown): OLSeriesInfo {
+  const first = Array.isArray(raw) ? raw.find(v => typeof v === 'string' && v.trim()) : raw;
+  if (typeof first !== 'string') return { series: null, seriesIndex: null };
+  let text = first.replace(/<[^>]*>/g, '').trim().replace(/^\((.*)\)$/, '$1').trim();
+  const num = '(\\d{1,3}(?:\\.\\d)?)';
+  const m = text.match(new RegExp(`^(.*?)\\s*[;,:]\\s*(?:#|no\\.?\\s*|book\\s+|vol(?:ume|\\.)?\\s*)?${num}\\s*$`, 'i'))
+    ?? text.match(new RegExp(`^(.*?)\\s*(?:#\\s*|\\bno\\.?\\s*|\\bbook\\s+|\\bvol(?:ume|\\.)?\\s*)${num}\\s*$`, 'i'));
+  let index: number | null = null;
+  if (m && m[1].trim()) { text = m[1].trim(); index = Number(m[2]); }
+  text = text.slice(0, 200).trim();
+  if (!text) return { series: null, seriesIndex: null };
+  return { series: text, seriesIndex: index !== null && index >= 0 && index <= 999 ? index : null };
+}
+
+export interface OLWorkDetails {
+  genre: string | null;
+  description: string | null;
+  series?: string | null;
+  seriesIndex?: number | null;
+}
 
 export async function fetchWorkDetails(workKey: string): Promise<OLWorkDetails> {
   if (!/^\/works\/OL\d+W$/.test(workKey)) return { genre: null, description: null };
@@ -276,6 +302,8 @@ export async function fetchWorkDetails(workKey: string): Promise<OLWorkDetails> 
     return await cachedFetch<OLWorkDetails>(`ol_work_details_${workKey}`, `${OL_BASE}${workKey}.json`, 6 * 60 * 60 * 1000, data => ({
       genre: pickGenre(data.subjects),
       description: typeof data.description === 'string' ? data.description : typeof data.description?.value === 'string' ? data.description.value : null,
+      series: parseSeries(data.series).series,
+      seriesIndex: parseSeries(data.series).seriesIndex,
     }));
   } catch {
     return { genre: null, description: null };
@@ -445,6 +473,8 @@ export interface OLIsbnResult {
   language: string | null;
   workKey: string | null;
   description: string | null;
+  series?: string | null;
+  seriesIndex?: number | null;
 }
 
 export async function lookupIsbn(isbn: string): Promise<OLIsbnResult | null> {
@@ -457,7 +487,11 @@ export async function lookupIsbn(isbn: string): Promise<OLIsbnResult | null> {
   const d = bulk?.[`ISBN:${isbn}`];
   if (!d && !edition) return null;
   const workKey = edition?.works?.[0]?.key ?? null;
-  const details = workKey ? await fetchWorkDetails(workKey) : { genre: null, description: null };
+  const details: OLWorkDetails = workKey ? await fetchWorkDetails(workKey) : { genre: null, description: null };
+  // Edition data is the best source; the bulk record and the work are fallbacks.
+  const seriesInfo = [parseSeries(edition?.series), parseSeries(d?.series?.map?.((x: any) => x?.name ?? x)),
+    { series: details.series ?? null, seriesIndex: details.seriesIndex ?? null }].find(v => v.series)
+    ?? { series: null, seriesIndex: null };
   return {
     title: d?.title || edition?.title || 'Unknown',
     author: d?.authors?.[0]?.name || 'Unknown',
@@ -467,6 +501,8 @@ export async function lookupIsbn(isbn: string): Promise<OLIsbnResult | null> {
     language: pickLanguage(edition?.languages?.map((l: { key: string }) => l.key), d?.title || edition?.title || ''),
     workKey,
     description: details.description,
+    series: seriesInfo.series,
+    seriesIndex: seriesInfo.seriesIndex,
   };
 }
 

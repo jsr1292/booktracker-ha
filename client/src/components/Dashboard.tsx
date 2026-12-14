@@ -1,5 +1,5 @@
 import { useState, lazy, Suspense } from 'react';
-import { countReadsInYear } from '../lib/bookFields';
+import { countReadsInYear, readsOf } from '../lib/bookFields';
 import type { Book, Stats } from '../types';
 import StatDetail from './StatDetail';
 import AnimatedCounter from './AnimatedCounter';
@@ -15,11 +15,12 @@ interface Props {
   onNavigate: (page: 'dashboard' | 'books' | 'recommendations' | 'achievements' | 'timeline') => void;
   readingGoal?: number;
   onSaveGoal?: (goal: number) => Promise<void>;
+  onOpenYearReview?: (year: number) => void;
 }
 
 export type StatKey = 'books' | 'pages' | 'avg_length' | 'streak' | 'pace' | 'rating';
 
-export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavigate, readingGoal = 12, onSaveGoal }: Props) {
+export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavigate, readingGoal = 12, onSaveGoal, onOpenYearReview }: Props) {
   const [selectedStat, setSelectedStat] = useState<StatKey | null>(null);
   const [showCharts, setShowCharts] = useState(false);
   const [showGoal, setShowGoal] = useState(false);
@@ -32,6 +33,10 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
     .sort((a, b) => (b.date_finished ?? '').localeCompare(a.date_finished ?? ''));
 
   const yearFinished = countReadsInYear(books, currentYear);
+
+  // Latest year (this one or a past one) with at least one finished read.
+  const reviewYear = books.flatMap(b => readsOf(b).map(r => Number(r.date_finished.slice(0, 4))))
+    .filter(y => y <= currentYear).sort((a, b) => b - a)[0] ?? null;
 
   const goal = readingGoal;
   const goalProgress = Math.min(yearFinished / goal, 1);
@@ -47,7 +52,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
           <AnimatedCounter value={yearFinished} />
         </div>
         <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
-          {yearFinished === 1 ? 'book finished' : 'books finished'}
+          {yearFinished === 1 ? 'book read' : 'books read'}
         </div>
 
         {/* Annual reading goal */}
@@ -80,6 +85,13 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
           </button>
         )}
       </div>
+
+      {onOpenYearReview && reviewYear !== null && (
+        <button type="button" className="glass-card" onClick={() => onOpenYearReview(reviewYear)} style={{ minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', color: 'var(--gold)', fontFamily: 'var(--font-ui)', fontSize: 15, fontWeight: 600, textAlign: 'left' }}>
+          <span>Your {reviewYear} in books</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      )}
 
       {/* ── Quick stats row ── */}
       {stats && (

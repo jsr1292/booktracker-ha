@@ -56,3 +56,37 @@ test('author and genre filters are single controls, not one chip per value', () 
   expect(screen.queryByText('Book 8')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Author 8' })).toBeNull();
 });
+
+const seriesBook = (id: number, title: string, series_index: number | null, series = 'Saga'): Book =>
+  ({ ...book(id, 'finished'), title, series, series_index });
+const rowTitles = () => screen.getAllByText(/^Vol /).map(el => el.textContent);
+
+test('series filter appears only when the library has series and sorts by series_index', () => {
+  list([book(9, 'finished')]);
+  expect(screen.queryByLabelText('Series')).toBeNull();
+  cleanup();
+  list([seriesBook(1, 'Vol 3', 3), seriesBook(2, 'Vol 1', 1), seriesBook(3, 'Vol 2 half', 1.5), seriesBook(4, 'Vol X unnumbered', null), seriesBook(5, 'Vol other', 1, 'Other')]);
+  fireEvent.change(screen.getByLabelText('Series'), { target: { value: 'Saga' } });
+  expect(rowTitles()).toEqual(['Vol 1', 'Vol 2 half', 'Vol 3', 'Vol X unnumbered']);
+  expect(screen.getByText('#1.5')).toBeTruthy();
+});
+
+test('tag filter narrows to books with that tag, and re-reads show a count', () => {
+  list([
+    { ...book(1, 'finished'), tags: ['cozy'], past_reads: [{ date_started: null, date_finished: '2024-01-01', rating: null }] },
+    { ...book(2, 'finished'), tags: ['grim'] },
+  ]);
+  expect(screen.getByLabelText('Re-read 1 time')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: 'cozy' } });
+  expect(screen.getByText('Book 1')).toBeTruthy();
+  expect(screen.queryByText('Book 2')).toBeNull();
+});
+
+test('an initial filter from the detail sheet is applied, and a new key re-applies it', () => {
+  const books = [{ ...book(1, 'finished'), tags: ['cozy'] }, { ...book(2, 'finished'), tags: ['grim'] }];
+  const { rerender } = render(<BookList books={books} onDelete={vi.fn()} onOpenDetail={vi.fn()} initialFilter={{ key: 1, tag: 'cozy' }} />);
+  expect(screen.queryByText('Book 2')).toBeNull();
+  rerender(<BookList books={books} onDelete={vi.fn()} onOpenDetail={vi.fn()} initialFilter={{ key: 2, tag: 'grim' }} />);
+  expect(screen.queryByText('Book 1')).toBeNull();
+  expect(screen.getByText('Book 2')).toBeTruthy();
+});

@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import type { Book } from '../types';
 import SwipeableCard from './SwipeableCard';
 import { haptics } from '../lib/haptics';
@@ -13,6 +13,8 @@ export interface BookListProps {
   onDelete: (id: number) => void;
   onOpenDetail: (book: Book) => void;
   onRefresh?: () => Promise<void>;
+  /** Opens the library narrowed to a series or tag. A new `key` re-applies it. */
+  initialFilter?: { key: number; series?: string; tag?: string } | null;
 }
 
 function formatDate(dateStr: string): string {
@@ -71,12 +73,33 @@ const filterLabelStyle: React.CSSProperties = {
   marginBottom: 4,
 };
 
-export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: BookListProps) {
+export default function BookList({ books, onDelete, onOpenDetail, onRefresh, initialFilter }: BookListProps) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [sortKey, setSortKey] = useState<SortKey>('recent');
   const [authorFilter, setAuthorFilter] = useState('');
   const [genreFilter, setGenreFilter] = useState('');
+  const [seriesFilter, setSeriesFilter] = useState(initialFilter?.series ?? '');
+  const [tagFilter, setTagFilter] = useState(initialFilter?.tag ?? '');
+
+  useEffect(() => {
+    if (!initialFilter) return;
+    setSearch(''); setStatus('all'); setAuthorFilter(''); setGenreFilter('');
+    setSeriesFilter(initialFilter.series ?? '');
+    setTagFilter(initialFilter.tag ?? '');
+  }, [initialFilter?.key]);
+
+  const allSeries = useMemo(() => {
+    const set = new Set<string>();
+    books.forEach(b => { if (b.series) set.add(b.series); });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [books]);
+
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    books.forEach(b => (b.tags ?? []).forEach(t => set.add(t)));
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [books]);
 
   const allAuthors = useMemo(() => {
     const set = new Set<string>();
@@ -96,7 +119,7 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
     return counts;
   }, [books]);
 
-  const narrowing = !!(search.trim() || authorFilter || genreFilter);
+  const narrowing = !!(search.trim() || authorFilter || genreFilter || seriesFilter || tagFilter);
 
   const matches = useMemo(() => {
     const term = normalize(search.trim());
@@ -104,10 +127,18 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
       if (status !== 'all' && b.status !== status) return false;
       if (authorFilter && b.author !== authorFilter) return false;
       if (genreFilter && b.genre !== genreFilter) return false;
+      if (seriesFilter && b.series !== seriesFilter) return false;
+      if (tagFilter && !(b.tags ?? []).includes(tagFilter)) return false;
       return !term || normalize(b.title).includes(term) || normalize(b.author).includes(term);
     });
     const dateOf = (b: Book) => b.date_finished || b.date_started || '';
     return list.sort((a, b) => {
+      if (seriesFilter) {
+        // Reading order; books without a number go last.
+        const ai = a.series_index ?? Infinity, bi = b.series_index ?? Infinity;
+        if (ai !== bi) return ai === Infinity ? 1 : bi === Infinity ? -1 : ai - bi;
+        return a.title.localeCompare(b.title);
+      }
       switch (sortKey) {
         case 'oldest': return dateOf(a).localeCompare(dateOf(b));
         case 'title': return a.title.localeCompare(b.title);
@@ -117,7 +148,7 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
         default: return dateOf(b).localeCompare(dateOf(a));
       }
     });
-  }, [books, status, search, authorFilter, genreFilter, sortKey]);
+  }, [books, status, search, authorFilter, genreFilter, seriesFilter, tagFilter, sortKey]);
 
   // Unfiltered, reading and planned books are pinned above the main list.
   const showPinned = status === 'all' && !narrowing;
@@ -141,7 +172,7 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
     await onRefresh?.();
   }, [onRefresh]);
 
-  const clearFilters = () => { setSearch(''); setAuthorFilter(''); setGenreFilter(''); setStatus('all'); };
+  const clearFilters = () => { setSearch(''); setAuthorFilter(''); setGenreFilter(''); setSeriesFilter(''); setTagFilter(''); setStatus('all'); };
 
   const row = (book: Book) => (
     <SwipeableCard
@@ -200,7 +231,7 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
       </div>
 
       {/* Sort and filters */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))', gap: 8 }}>
         <label>
           <span style={filterLabelStyle}>Sort</span>
           <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)} style={selectStyle}>
@@ -221,6 +252,24 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
             {allGenres.map(g => <option key={g} value={g}>{g}</option>)}
           </select>
         </label>
+        {allSeries.length > 0 && (
+          <label>
+            <span style={filterLabelStyle}>Series</span>
+            <select value={seriesFilter} onChange={e => setSeriesFilter(e.target.value)} style={selectStyle}>
+              <option value="">All</option>
+              {allSeries.map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+        )}
+        {allTags.length > 0 && (
+          <label>
+            <span style={filterLabelStyle}>Tag</span>
+            <select value={tagFilter} onChange={e => setTagFilter(e.target.value)} style={selectStyle}>
+              <option value="">All</option>
+              {allTags.map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+        )}
       </div>
 
       {/* Empty state */}
@@ -288,6 +337,8 @@ function BookRow({ book, onOpen }: { book: Book; onOpen: () => void }) {
           <span style={{ color: statusStyle.color }}>{statusStyle.label}</span>
           {book.rating ? <span className="stars" aria-label={`${book.rating} out of 5`}>{'★'.repeat(book.rating)}</span> : null}
           {date ? <span>{formatDate(date)}</span> : null}
+          {book.series_index != null && book.series ? <span title={book.series}>#{book.series_index}</span> : null}
+          {(book.past_reads?.length ?? 0) > 0 ? <span aria-label={`Re-read ${book.past_reads!.length} ${book.past_reads!.length === 1 ? 'time' : 'times'}`} title="Re-reads">↻ {book.past_reads!.length}</span> : null}
           {book.pages ? <span>{book.pages}p</span> : null}
           {book.genre ? <span>{book.genre}</span> : null}
         </div>

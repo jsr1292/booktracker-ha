@@ -24,6 +24,7 @@ const ReadingTimeline = lazy(() => import('./components/ReadingTimeline'));
 const Recommendations = lazy(() => import('./components/Recommendations'));
 const BarcodeScanner = lazy(() => import('./components/BarcodeScanner'));
 const BookForm = lazy(() => import('./components/BookForm'));
+const YearInReview = lazy(() => import('./components/YearInReview'));
 
 // ── Loading fallbacks for lazy components ──────────────────────────────
 function PageLoader() {
@@ -132,6 +133,10 @@ export default function App() {
   const [showScanner, setShowScanner] = useState(false);
   const [scanLoading, setScanLoading] = useState(false);
   const [detailBook, setDetailBook] = useState<Book | null>(null);
+  const [libraryFilter, setLibraryFilter] = useState<{ key: number; series?: string; tag?: string } | null>(null);
+  // A series/tag filter from the detail sheet only lasts for that visit to the Library.
+  useEffect(() => { if (page !== 'books') setLibraryFilter(null); }, [page]);
+  const [reviewYear, setReviewYear] = useState<number | null>(null);
   const [showImporting, setShowImporting] = useState(false);
   const [importResult, setImportResult] = useState<{ imported: number; skipped: number; failed: number } | null>(null);
   const [showToolsMenu, setShowToolsMenu] = useState(false);
@@ -662,7 +667,7 @@ export default function App() {
               </div>
             ) : (
               <PullToRefresh onRefresh={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}>
-                <Dashboard stats={stats} books={books} readingGoal={readingGoal} onSaveGoal={async goal => { setReadingGoalState(await setReadingGoal(goal)); }} onAddBook={handleAddBook} onBookClick={(b: any) => setDetailBook(b)} onNavigate={navigateTo} />
+                <Dashboard stats={stats} books={books} readingGoal={readingGoal} onSaveGoal={async goal => { setReadingGoalState(await setReadingGoal(goal)); }} onAddBook={handleAddBook} onBookClick={(b: any) => setDetailBook(b)} onNavigate={navigateTo} onOpenYearReview={setReviewYear} />
               </PullToRefresh>
             )}
           </div>
@@ -679,7 +684,7 @@ export default function App() {
               </div>
             ) : (
               <PullToRefresh onRefresh={fetchBooks}>
-                <BookList books={books} onDelete={handleDeleteBook} onOpenDetail={setDetailBook} onRefresh={fetchBooks} />
+                <BookList books={books} onDelete={handleDeleteBook} onOpenDetail={setDetailBook} onRefresh={fetchBooks} initialFilter={libraryFilter} />
               </PullToRefresh>
             )}
           </div>
@@ -719,6 +724,9 @@ export default function App() {
       )}
 
       {/* ── BOTTOM NAV ── */}
+      {reviewYear !== null && (
+        <ErrorBoundary><Suspense fallback={<PageLoader />}><YearInReview books={books} initialYear={reviewYear} onClose={() => setReviewYear(null)} /></Suspense></ErrorBoundary>
+      )}
       <BottomNav currentPage={page} onNavigate={navigateTo} />
 
       {/* ── BOOK FORM MODAL ── */}
@@ -747,6 +755,7 @@ export default function App() {
                   book={editingBook}
                   initialData={!editingBook ? initialFormData : undefined}
                   notice={formNotice}
+                  tagSuggestions={[...new Set(books.flatMap(b => b.tags ?? []))].sort()}
                   onSave={editingBook ? handleUpdateBook : handleCreateBook}
                   onCancel={() => { setShowForm(false); setEditingBook(undefined); setInitialFormData(undefined); }}
                 />
@@ -779,6 +788,9 @@ export default function App() {
               await fetchStats();
               return updated;
             }}
+            onReread={async updated => { setDetailBook(updated); await fetchBooks(); await fetchStats(); }}
+            onOpenSeries={series => { setLibraryFilter({ key: Date.now(), series }); setDetailBook(null); navigateTo('books'); }}
+            onOpenTag={tag => { setLibraryFilter({ key: Date.now(), tag }); setDetailBook(null); navigateTo('books'); }}
             onEdit={() => { setDetailBook(null); handleEditBook(detailBook); }}
             onDelete={() => { if (detailBook.id != null) handleDeleteBook(detailBook.id); setDetailBook(null); }}
             onClose={() => setDetailBook(null)}

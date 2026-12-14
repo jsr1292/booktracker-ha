@@ -104,7 +104,7 @@ export default function BottomSheet({ open, onClose, children, maxHeight = '85dv
           left: 0,
           right: 0,
           maxHeight,
-          background: 'var(--glass-3)',
+          background: 'var(--glass-menu)',
           backdropFilter: 'blur(var(--blur-3)) saturate(180%)',
           WebkitBackdropFilter: 'blur(var(--blur-3)) saturate(180%)',
           borderTop: '1px solid var(--glass-stroke)',

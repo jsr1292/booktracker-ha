@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import type { Book } from '../types';
 import { fetchAuthorWorks, fetchWorkRatings, getCoverUrl, resolveAuthorKey, type OLWork } from '../lib/openLibrary';
 import { haptics } from '../lib/haptics';
+import { readsOf } from '../lib/bookFields';
+import { startReread } from '../lib/db';
 
 interface Props {
   book: Book;
@@ -12,7 +14,18 @@ interface Props {
   onAddBook?: (data: Partial<Book>) => void;
   onSaveProgress?: (page: number) => Promise<Book>;
   onMarkFinished?: () => Promise<Book>;
+  /** Called after "Read again" succeeded, with the updated book, so the caller can refresh. */
+  onReread?: (book: Book) => void | Promise<void>;
+  onOpenSeries?: (series: string) => void;
+  onOpenTag?: (tag: string) => void;
 }
+
+const FORMAT_LABEL = { paper: 'Paper', ebook: 'Ebook', audio: 'Audio' } as const;
+
+const chipStyle: React.CSSProperties = {
+  minHeight: 44, padding: '0 14px', border: '1px solid transparent', cursor: 'pointer',
+  fontFamily: 'var(--font-ui)', display: 'inline-flex', alignItems: 'center',
+};
 
 function renderStars(rating: number | null): string {
   if (!rating) return '—';
@@ -26,7 +39,7 @@ function formatDate(dateStr: string | null): string {
   });
 }
 
-export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openLibraryKey, onAddBook, onSaveProgress, onMarkFinished }: Props) {
+export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openLibraryKey, onAddBook, onSaveProgress, onMarkFinished, onReread, onOpenSeries, onOpenTag }: Props) {
   const [pageInput, setPageInput] = useState(book.current_page?.toString() ?? '');
   const [progressError, setProgressError] = useState<string | null>(null);
   useEffect(() => setPageInput(book.current_page?.toString() ?? ''), [book.id, book.current_page]);
@@ -39,12 +52,37 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
   const [authorWorks, setAuthorWorks] = useState<OLWork[]>([]);
   const [authorWorksLoading, setAuthorWorksLoading] = useState(false);
 
+  const [rereadError, setRereadError] = useState<string | null>(null);
+  const [rereading, setRereading] = useState(false);
+  const tags = book.tags ?? [];
+  const pastReads = book.past_reads ?? [];
+  const readCount = readsOf(book).length;
+  useEffect(() => setRereadError(null), [book.id]);
+
   useEffect(() => {
+    setOlRatings(null);
     if (!openLibraryKey) return;
+    let cancelled = false;
     fetchWorkRatings(openLibraryKey)
-      .then(r => setOlRatings({ average: r.average, count: r.count }))
+      .then(r => { if (!cancelled) setOlRatings({ average: r.average, count: r.count }); })
       .catch(() => {});
+    return () => { cancelled = true; };
   }, [openLibraryKey]);
+
+  const handleReread = async () => {
+    if (book.id == null || rereading) return;
+    if (!window.confirm('Start reading this book again? Your current read is saved to its reading history.')) return;
+    setRereading(true);
+    setRereadError(null);
+    try {
+      const updated = await startReread(book.id);
+      await onReread?.(updated);
+    } catch (error) {
+      setRereadError(error instanceof Error ? error.message : 'Could not start a re-read');
+    } finally {
+      setRereading(false);
+    }
+  };
 
   useEffect(() => {
     if (!book.author) return;
@@ -98,12 +136,25 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
             </div>
           )}
           {olRatings && olRatings.average && (
-            <div style={{ fontSize: 11, color: 'var(--gold)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span>★ {olRatings.average.toFixed(1)}</span>
-              {olRatings.count && <span style={{ color: 'var(--text2)', fontSize: 11 }}>({olRatings.count.toLocaleString()} ratings)</span>}
+            <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 6 }}>
+              <span style={{ color: 'var(--gold)' }}>★ {olRatings.average.toFixed(1)}</span>
+              {olRatings.count ? <> · {olRatings.count.toLocaleString()} ratings on Open Library</> : <> · on Open Library</>}
             </div>
           )}
-          <span className={`badge ${badge.cls}`}>{badge.emoji} {badge.text}</span>
+          {book.series && (
+            onOpenSeries ? (
+              <button type="button" onClick={() => onOpenSeries(book.series!)}
+                style={{ background: 'none', border: 'none', padding: 0, minHeight: 44, color: 'var(--gold)', fontSize: 12, fontFamily: 'var(--font-ui)', cursor: 'pointer', textAlign: 'left', display: 'block' }}>
+                {book.series_index != null ? `Book ${book.series_index} · ` : ''}{book.series}
+              </button>
+            ) : (
+              <div style={{ fontSize: 12, color: 'var(--gold)', marginBottom: 6 }}>{book.series_index != null ? `Book ${book.series_index} · ` : ''}{book.series}</div>
+            )
+          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <span className={`badge ${badge.cls}`}>{badge.emoji} {badge.text}</span>
+            {book.format && <span className="badge badge-blue">{FORMAT_LABEL[book.format]}</span>}
+          </div>
         </div>
       </div>
 
@@ -135,6 +186,25 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
         </div>
       )}
 
+      {tags.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+          {tags.map(tag => onOpenTag ? (
+            <button key={tag} type="button" className="badge badge-gold" style={chipStyle} onClick={() => onOpenTag(tag)}>{tag}</button>
+          ) : (
+            <span key={tag} className="badge badge-gold">{tag}</span>
+          ))}
+        </div>
+      )}
+
+      {book.status === 'finished' && book.id != null && (
+        <div style={{ marginBottom: 16 }}>
+          <button type="button" className="btn-ghost" disabled={rereading} style={{ minHeight: 44, width: '100%', justifyContent: 'center' }} onClick={handleReread}>
+            {rereading ? 'Starting...' : '↻ Read again'}
+          </button>
+        </div>
+      )}
+      {rereadError && <div role="alert" style={{ color: 'var(--red)', fontSize: 12, marginBottom: 12 }}>{rereadError}</div>}
+
       {/* Metadata grid */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
         {book.pages && <MetaItem label="Pages" value={`${book.pages}`} />}
@@ -143,6 +213,22 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
         {book.date_started && <MetaItem label="Started" value={formatDate(book.date_started)} />}
         {book.date_finished && <MetaItem label="Finished" value={formatDate(book.date_finished)} />}
       </div>
+
+      {pastReads.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 6, fontFamily: 'var(--font-ui)' }}>
+            Reading history · Read {readCount === 1 ? 'once' : `${readCount} times`}
+          </div>
+          <ul className="glass-panel" style={{ listStyle: 'none', padding: '4px 12px' }}>
+            {pastReads.map((r, i) => (
+              <li key={`${r.date_finished}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 0', fontSize: 12, color: 'var(--text2)', borderTop: i ? '1px solid var(--glass-stroke)' : 'none' }}>
+                <span>{r.date_started ? `${formatDate(r.date_started)} – ` : 'Finished '}{formatDate(r.date_finished)}</span>
+                <span style={{ color: 'var(--gold)', flexShrink: 0 }} aria-label={r.rating ? `${r.rating} out of 5` : undefined}>{r.rating ? '★'.repeat(r.rating) : '—'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Description */}
       {book.description && (
