@@ -81,3 +81,17 @@ Files: new `client/src/components/YearInReview.tsx` (+ test), small hook-up in `
 - Fresh strongest-model review of the whole branch diff; fix findings.
 - Real-browser check (Chromium + WebKit, 390 and 360 px, light and dark) of: form with format/series/tags, detail sheet with history and community rating, re-read flow end to end (counts move correctly on Home and in Year in review), library filters, export → import round-trip.
 - Merge to master, bump add-on version, push, back up and update the Pi only with the owner's go-ahead.
+
+## Amendments after Codex plan critique (2026-12-14) — these override the text above
+
+1. **Offline**: logged-in writes are server-first and throw when the server is unreachable (`db.ts` addBook/updateBook). Keep that: new fields and `startReread` are online-only like every other edit. No new offline queue.
+2. **`sync.ts` is required, not optional**: its POST and PATCH payloads enumerate fields explicitly — add the five new fields there so the legacy path doesn't drop them. Conflict policy stays the existing whole-row last-write-wins (single user, accepted); note it in a code comment.
+3. **Distinct finished books** = rows with `status='finished'` OR a non-empty `past_reads` (a book being re-read still counts as finished). Applies to `total_finished` and "Finish N books" achievements, server and client.
+4. **Home goal**: `Dashboard.tsx` counts finished rows itself (around line 33). Change it to count *reads* finished in the current year via a shared helper (e.g. `readsOf(book)` / `countReadsInYear(books, year)` in `client/src/lib/bookFields.ts`), and use the same helper in `computeStats`, the timeline (`ReadingTimeline.tsx`: list each read under its month, marking re-reads) and later Year in review. `Dashboard.tsx` and `ReadingTimeline.tsx` are added to Task A3's files for this.
+5. **Corrupt JSON in SQL**: feed `json_each` with `CASE WHEN json_valid(past_reads) THEN past_reads ELSE '[]' END`; test `/api/stats` with a corrupt cell.
+6. **One normaliser at every boundary**: `normalizeBook()` applied to server responses (list, single, create/update results), Dexie reads, and import rows. Dexie `version(3)` is required (same indexes plus `*tags`), with an upgrade that fills `[]` defaults.
+7. **Import merge rules**: tags = union (normalised); past_reads = union de-duplicated by `(date_started, date_finished)`; scalar new fields filled only when empty (existing `fillEmptyFields` rule). Offline import runs rows through `normalizeBook()` too.
+8. **Export when logged in**: refresh the local cache from the server first (fall back to cache if offline), so an export right after an import or edit is complete.
+9. **Parity test** compares server `/api/stats` and client `computeStats` field by field for: `total_finished`, `total_reads`, `rereads_count`, `books_per_month`, `pages_per_month`, goal progress — with cases: past-only book being re-read, read with no start date, zero-day read, book with no pages, corrupt history cell. Existing pre-feature differences in other fields (e.g. pace) are out of scope; don't change them.
+10. **History cap**: max 100 `past_reads`; `startReread` and the API refuse to go beyond with a clear error instead of dropping a read.
+11. **Series source**: ISBN lookup reads edition/work `series`; for a title-search pick, read series from the work/edition fetch the form already does after selection (`BookForm.tsx` around line 127). Title-search result lists themselves don't need series.
