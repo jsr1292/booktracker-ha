@@ -45,10 +45,10 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
       {/* ── HERO: Compact year + goal ── */}
       <div style={{ textAlign: 'center', padding: '12px 0 4px' }}>
         <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 4 }}>{currentYear}</div>
-        <div style={{ fontSize: 'clamp(32px, 8vw, 48px)', fontWeight: 700, color: 'var(--gold)', fontFamily: "'Libre Baskerville', Georgia, serif", lineHeight: 1.1 }}>
+        <div style={{ fontSize: 'clamp(32px, 8vw, 48px)', fontWeight: 700, color: 'var(--gold)', fontFamily: 'var(--font-display)', lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
           <AnimatedCounter value={yearFinished.length} />
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4, textTransform: 'uppercase' }}>
+        <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
           {yearFinished.length === 1 ? 'book finished' : 'books finished'}
         </div>
 
@@ -57,16 +57,16 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
           <div style={{ marginTop: 16 }}>
             {/* Progress bar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 260, margin: '0 auto' }}>
-              <div style={{ flex: 1, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
+              <div style={{ flex: 1, height: 4, background: 'var(--fill-2)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}>
                 <div style={{
                   height: '100%',
                   width: `${goalPct}%`,
                   background: goalPct >= 100 ? 'var(--green)' : 'linear-gradient(90deg, #c9a84c, #e8c96a)',
-                  borderRadius: 2,
+                  borderRadius: 'var(--r-pill)',
                   transition: 'width 0.4s ease',
                   boxShadow: goalPct >= 100 ? '0 0 8px rgba(0,229,160,0.5)' : '0 0 6px rgba(201,168,76,0.4)' }} />
               </div>
-              <button type="button" onClick={() => { setGoalInput(String(goal)); setShowGoal(true); }} style={{ minHeight: 44, border: 0, background: 'none', cursor: 'pointer', fontSize: 11, color: goalPct >= 100 ? 'var(--green)' : 'var(--text2)', fontFamily: "'JetBrains Mono', monospace", whiteSpace: 'nowrap' }}>
+              <button type="button" onClick={() => { setGoalInput(String(goal)); setShowGoal(true); }} style={{ minHeight: 44, border: 0, background: 'none', cursor: 'pointer', fontSize: 11, color: goalPct >= 100 ? 'var(--green)' : 'var(--text2)', fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                 {goalPct >= 100 ? '✓ Goal!' : `${yearFinished.length}/${goal}`}
               </button>
             </div>
@@ -85,7 +85,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
 
       {/* ── Quick stats row ── */}
       {stats && (
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 0, border: '1px solid var(--card-border)', borderRadius: 8, overflow: 'hidden', background: 'var(--card)' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 0, border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-md)', overflow: 'hidden', background: 'var(--glass-1)', boxShadow: 'var(--glass-highlight)' }}>
           {[
             { label: 'Total pages', value: stats.total_pages, display: stats.total_pages.toLocaleString(), stat: 'pages' as StatKey },
             { label: 'Avg rating', value: stats.global_avg_rating ?? 0, display: stats.global_avg_rating ? `⭐ ${stats.global_avg_rating.toFixed(1)}` : '—', stat: 'rating' as StatKey },
@@ -99,7 +99,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
                 flex: 1,
                 background: 'none',
                 border: 'none',
-                borderRight: i < 3 ? '1px solid var(--card-border)' : 'none',
+                borderRight: i < 3 ? '1px solid var(--glass-stroke)' : 'none',
                 padding: '10px 8px',
                 cursor: 'pointer',
                 display: 'flex',
@@ -110,7 +110,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
               onMouseEnter={e => (e.currentTarget.style.background = 'rgba(201,168,76,0.06)')}
               onMouseLeave={e => (e.currentTarget.style.background = 'none')}
             >
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: "'JetBrains Mono', monospace" }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--font-ui)', fontVariantNumeric: 'tabular-nums' }}>
                 {item.label === 'Avg rating'
                   ? item.display
                   : <AnimatedCounter
@@ -123,7 +123,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
                     />
                 }
               </span>
-              <span style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase' }}>{item.label}</span>
+              <span style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 500, lineHeight: 1.2 }}>{item.label}</span>
             </button>
           ))}
         </div>
@@ -136,14 +136,14 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
           <div className="section-title" style={{ marginBottom: 10 }}>Reading</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {currentlyReading.map((book) => (
-              <div key={book.id} onClick={() => onBookClick(book)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
+              <div key={book.id} onClick={() => onBookClick(book)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--glass-stroke)', cursor: 'pointer' }}>
                 <div style={{ fontSize: 22 }}>📖</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{book.title}</div>
                   <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2 }}>{book.author}</div>
                   {book.current_page != null && <>
                     <div style={{ fontSize: 11, color: 'var(--text2)' }}>p. {book.current_page}{book.pages ? ` / ${book.pages}` : ''}</div>
-                    {book.pages && <div role="progressbar" aria-valuenow={book.current_page} aria-valuemax={book.pages} style={{ height: 3, marginTop: 3, background: 'var(--border-strong)', borderRadius: 2, overflow: 'hidden' }}><div style={{ width: `${Math.min(100, book.current_page / book.pages * 100)}%`, height: '100%', background: 'var(--gold)' }} /></div>}
+                    {book.pages && <div role="progressbar" aria-valuenow={book.current_page} aria-valuemax={book.pages} style={{ height: 3, marginTop: 3, background: 'var(--fill-2)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}><div style={{ width: `${Math.min(100, book.current_page / book.pages * 100)}%`, height: '100%', background: 'var(--gold)' }} /></div>}
                   </>}
                 </div>
                 {book.date_started && (
@@ -164,7 +164,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
           {finished.length > 5 && (
             <button
               onClick={() => onNavigate('books')}
-              style={{ background: 'none', border: 'none', color: 'var(--gold)', cursor: 'pointer', fontSize: 11, fontFamily: "'JetBrains Mono', monospace" }}
+              style={{ background: 'none', border: 'none', color: 'var(--gold)', cursor: 'pointer', fontSize: 11, fontFamily: 'var(--font-ui)' }}
             >
               See all →
             </button>
@@ -172,7 +172,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
         </div>
 
         {finished.length === 0 && yearFinished.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '20px 16px', color: 'var(--text3)', fontSize: 12, border: '1px dashed rgba(201,168,76,0.2)', borderRadius: 12, background: 'rgba(201,168,76,0.03)' }}>
+          <div style={{ textAlign: 'center', padding: '20px 16px', color: 'var(--text3)', fontSize: 12, border: '1px dashed rgba(201,168,76,0.2)', borderRadius: 'var(--r-md)', background: 'rgba(201,168,76,0.03)' }}>
             <div style={{ fontSize: 24, marginBottom: 6 }}>📚</div>
             <div style={{ marginBottom: 4 }}>No finished books yet</div>
             <div style={{ fontSize: 11, color: 'var(--text2)' }}>Tap <span style={{ color: 'var(--gold)' }}>+</span> to add your first book</div>
@@ -184,7 +184,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
             {finished.slice(0, 5).map((book) => (
-              <div key={book.id} onClick={() => onBookClick(book)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderBottom: '1px solid var(--card-border)', cursor: 'pointer' }}>
+              <div key={book.id} onClick={() => onBookClick(book)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderBottom: '1px solid var(--glass-stroke)', cursor: 'pointer' }}>
                 <div style={{ fontSize: 20 }}>📕</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{book.title}</div>
@@ -192,7 +192,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, flexShrink: 0 }}>
                   {book.rating && (
-                    <span style={{ fontSize: 11, color: 'var(--gold)', letterSpacing: 1 }}>{'★'.repeat(book.rating)}</span>
+                    <span style={{ fontSize: 11, color: 'var(--gold)' }}>{'★'.repeat(book.rating)}</span>
                   )}
                   {book.pages && (
                     <span style={{ fontSize: 11, color: 'var(--text3)' }}>{book.pages}p</span>
@@ -217,7 +217,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <span className="section-title" style={{ marginBottom: 0 }}>Next up</span>
-              <span style={{ color: 'var(--gold)', cursor: 'pointer', fontSize: 11, fontFamily: "'JetBrains Mono', monospace" }} onClick={() => onNavigate('achievements')}>
+              <span style={{ color: 'var(--gold)', cursor: 'pointer', fontSize: 11, fontFamily: 'var(--font-ui)' }} onClick={() => onNavigate('achievements')}>
                 All awards →
               </span>
             </div>
@@ -232,20 +232,21 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
                       alignItems: 'center',
                       gap: 10,
                       padding: '10px 12px',
-                      borderRadius: 8,
-                      background: 'rgba(201,168,76,0.04)',
-                      border: '1px solid rgba(201,168,76,0.15)' }}
+                      borderRadius: 'var(--r-md)',
+                      background: 'var(--glass-1)',
+                      border: '1px solid var(--glass-stroke)',
+                      boxShadow: 'var(--glass-highlight)' }}
                   >
                     <span style={{ fontSize: 16, flexShrink: 0 }}>🔒</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                         <span style={{ fontSize: 11, color: 'var(--text)', fontWeight: 600 }}>{a.name}</span>
-                        <span style={{ fontSize: 11, color: 'var(--text3)', fontFamily: "'JetBrains Mono', monospace" }}>
+                        <span style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-ui)' }}>
                           {a.progress}/{a.target}
                         </span>
                       </div>
-                      <div style={{ height: 4, background: 'rgba(201,168,76,0.15)', borderRadius: 2, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${pct * 100}%`, background: 'linear-gradient(90deg, #c9a84c, #e8c96a)', borderRadius: 2, boxShadow: '0 0 6px rgba(201,168,76,0.3)' }} />
+                      <div style={{ height: 4, background: 'rgba(201,168,76,0.15)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${pct * 100}%`, background: 'linear-gradient(90deg, #c9a84c, #e8c96a)', borderRadius: 'var(--r-pill)', boxShadow: '0 0 6px rgba(201,168,76,0.3)' }} />
                       </div>
                     </div>
                   </div>
@@ -260,7 +261,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
       {showGoal && <ModalPortal><div className="modal-overlay" onClick={() => setShowGoal(false)}>
         <div className="modal-box" onClick={e => e.stopPropagation()} style={{ padding: 20, maxWidth: 320 }}>
           <label style={{ display: 'block', fontSize: 12, color: 'var(--text)' }}>Yearly reading goal
-            <input type="number" min={1} max={1000} value={goalInput} onChange={e => setGoalInput(e.target.value)} style={{ display: 'block', width: '100%', minHeight: 44, background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--card-border)' }} />
+            <input type="number" min={1} max={1000} value={goalInput} onChange={e => setGoalInput(e.target.value)} style={{ display: 'block', width: '100%', minHeight: 44, background: 'var(--fill-1)', color: 'var(--text)', border: '1px solid var(--glass-stroke)' }} />
           </label>
           {goalError && <p style={{ color: 'var(--red)', fontSize: 11 }}>{goalError}</p>}
           <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
@@ -286,8 +287,8 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
       {showCharts && stats && (
         <ModalPortal><div className="modal-overlay" onClick={() => setShowCharts(false)}>
           <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: 500 }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--card-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontFamily: "'Libre Baskerville', serif", fontSize: 14, color: 'var(--text)' }}>Analytics</span>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--glass-stroke)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--text)' }}>Analytics</span>
               <button type="button" className="btn-ghost" onClick={() => setShowCharts(false)} aria-label="Close" style={{ minWidth: 44, minHeight: 44, color: 'var(--text2)', fontSize: 20, lineHeight: 1 }}>×</button>
             </div>
             <div style={{ padding: 16 }}>

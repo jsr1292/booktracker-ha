@@ -144,7 +144,7 @@ export default function SwipeableCard({
   const showRight = offsetX > 5;
 
   return (
-    <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 8 }}>
+    <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--r-md)' }}>
       {/* Left action backdrop — visible on RIGHT when card slides left */}
       {onSwipeLeft && (
         <div
@@ -159,16 +159,14 @@ export default function SwipeableCard({
             paddingRight: 16,
             opacity: showLeft ? 1 : 0,
             transition: isDragging ? 'none' : 'opacity 0.15s',
-            borderRadius: 8,
+            borderRadius: 'var(--r-md)',
             pointerEvents: 'none' }}
         >
           <span style={{
             fontSize: 11,
             color: '#fff',
-            fontFamily: "'JetBrains Mono', monospace",
+            fontFamily: 'var(--font-ui)',
             fontWeight: 700,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
             whiteSpace: 'nowrap' }}>
             {leftLabel}
           </span>
@@ -189,16 +187,14 @@ export default function SwipeableCard({
             paddingLeft: 16,
             opacity: showRight ? 1 : 0,
             transition: isDragging ? 'none' : 'opacity 0.15s',
-            borderRadius: 8,
+            borderRadius: 'var(--r-md)',
             pointerEvents: 'none' }}
         >
           <span style={{
             fontSize: 11,
             color: '#fff',
-            fontFamily: "'JetBrains Mono', monospace",
+            fontFamily: 'var(--font-ui)',
             fontWeight: 700,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
             whiteSpace: 'nowrap' }}>
             {rightLabel}
           </span>

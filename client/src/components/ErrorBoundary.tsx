@@ -17,7 +17,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
         <div style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           padding: '48px 24px', textAlign: 'center', minHeight: '60vh', gap: 16 }}>
-          <div style={{ fontSize: 11, letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--text2)' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)' }}>
             Something went wrong
           </div>
           <div style={{ fontSize: 13, color: 'var(--text3)', maxWidth: 300 }}>
@@ -26,9 +26,9 @@ export default class ErrorBoundary extends React.Component<Props, State> {
           <button
             onClick={() => this.setState({ hasError: false, message: '' })}
             style={{
-              marginTop: 8, padding: '8px 20px', background: '#1a2540',
-              color: 'var(--text)', border: '1px solid #2a3a5a', borderRadius: 8,
-              fontSize: 13, cursor: 'pointer', letterSpacing: '0.05em' }}
+              marginTop: 8, padding: '8px 20px', background: 'var(--fill-1)',
+              color: 'var(--text)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-pill)',
+              fontSize: 13, cursor: 'pointer' }}
           >
             Try again
           </button>

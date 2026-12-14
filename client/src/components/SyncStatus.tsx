@@ -72,13 +72,13 @@ export default function SyncStatusIndicator() {
           top: '100%',
           right: 0,
           marginTop: 6,
-          background: 'var(--bg3)',
-          border: '1px solid var(--card-border)',
-          borderRadius: 8,
+          background: 'var(--glass-menu)',
+          border: '1px solid var(--glass-stroke)',
+          borderRadius: 'var(--r-lg)',
           padding: '10px 14px',
           minWidth: 180,
           zIndex: 200,
-          boxShadow: '0 4px 20px rgba(0,0,0,0.4)' }}>
+          boxShadow: 'var(--glass-highlight), var(--glass-shadow)' }}>
           <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 6 }}>
             Sync Status
           </div>

@@ -222,7 +222,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div>
-        <div style={{ fontFamily: "'Libre Baskerville', serif", fontSize: 16, color: 'var(--text)', marginBottom: 4 }}>Discover</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text)', marginBottom: 4 }}>Discover</div>
         <div style={{ fontSize: 11, color: 'var(--text2)' }}>
           {searchQuery ? (searchLoading ? 'Searching...' : `${searchResults.length} results for "${searchQuery}"`)
             : activeTab === 'foryou' && preferences && !offlineError ? `${totalBooks} recommendations · based on your ${preferences.totalRated} rated books`
@@ -231,7 +231,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
       </div>
 
       {(offlineError || fetchError) && (
-        <div style={{ background: 'rgba(255,77,106,0.08)', border: '1px solid rgba(255,77,106,0.2)', borderRadius: 8, padding: '16px 20px', textAlign: 'center' }}>
+        <div style={{ background: 'rgba(255,77,106,0.08)', border: '1px solid rgba(255,77,106,0.2)', borderRadius: 'var(--r-md)', padding: '16px 20px', textAlign: 'center' }}>
           <div style={{ fontSize: 28, marginBottom: 8 }}>{offlineError ? '📡' : '⚠️'}</div>
           <div style={{ fontSize: 13, color: 'var(--text)', marginBottom: 4, fontWeight: 600 }}>{offlineError ? 'No internet connection' : 'Something went wrong'}</div>
           <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 12 }}>
@@ -239,7 +239,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
           </div>
           <button
             onClick={() => { if (!navigator.onLine) return; setOfflineError(false); setFetchError(false); if (preferences) buildSections(preferences); }}
-            style={{ padding: '8px 20px', borderRadius: 6, background: 'rgba(0,209,255,0.1)', border: '1px solid rgba(0,209,255,0.3)', color: '#00d1ff', fontSize: 11, cursor: 'pointer', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.08em' }}
+            style={{ padding: '8px 20px', borderRadius: 'var(--r-pill)', background: 'rgba(0,209,255,0.1)', border: '1px solid rgba(0,209,255,0.3)', color: '#00d1ff', fontSize: 11, cursor: 'pointer', fontFamily: 'var(--font-ui)' }}
           >
             {offlineError ? '↻ Check Connection' : '↻ Retry'}
           </button>
@@ -249,7 +249,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
       {visibleLanguages && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         <span style={{ fontSize: 11, color: 'var(--text3)', marginRight: 4 }}>Lang:</span>
         {['all', ...LANGUAGES].map(lang => (
-          <button key={lang} onClick={() => setLangFilter(lang)} style={{ fontSize: 11, padding: '4px 10px', borderRadius: 4, border: '1px solid', background: langFilter === lang ? 'rgba(59,130,246,0.12)' : 'transparent', borderColor: langFilter === lang ? '#3b82f6' : 'var(--card-border)', color: langFilter === lang ? '#3b82f6' : 'var(--text2)', fontFamily: "'JetBrains Mono', monospace", cursor: 'pointer', letterSpacing: '0.08em', transition: 'all 0.15s' }}>
+          <button key={lang} onClick={() => setLangFilter(lang)} style={{ fontSize: 12, padding: '0 14px', minHeight: 36, borderRadius: 'var(--r-pill)', border: '1px solid', background: langFilter === lang ? 'var(--gold-bg-hover)' : 'var(--fill-1)', borderColor: langFilter === lang ? 'var(--gold)' : 'transparent', color: langFilter === lang ? 'var(--gold)' : 'var(--text2)', fontFamily: 'var(--font-ui)', cursor: 'pointer', transition: 'all 0.15s' }}>
             {lang === 'all' ? '🌐 All' : lang}
           </button>
         ))}
@@ -257,18 +257,18 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
 
       <div style={{ position: 'relative' }}>
         <input value={searchQuery} onChange={e => handleSearch(e.target.value)} placeholder="Search any book or author..."
-          style={{ width: '100%', background: 'var(--bg2)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '10px 14px', color: 'var(--text)', fontSize: 13, fontFamily: "'JetBrains Mono', monospace", outline: 'none', boxSizing: 'border-box' }}
+          style={{ width: '100%', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)', padding: '10px 14px', color: 'var(--text)', fontSize: 13, fontFamily: 'var(--font-ui)', outline: 'none', boxSizing: 'border-box' }}
           onFocus={e => (e.target as HTMLInputElement).style.borderColor = 'var(--gold)'}
-          onBlur={e => (e.target as HTMLInputElement).style.borderColor = 'var(--card-border)'}
+          onBlur={e => (e.target as HTMLInputElement).style.borderColor = 'var(--glass-stroke)'}
         />
         {searchLoading && <div style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', width: 12, height: 12, border: '2px solid rgba(255,255,255,0.1)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.6s linear infinite' }} />}
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
 
       {/* Discovery Tabs */}
-      <div style={{ display: 'flex', gap: 6, borderBottom: '1px solid var(--card-border)', paddingBottom: 0 }}>
+      <div className="segmented">
         {[{ key: 'trending', label: '🔥 Trending' }, { key: 'genres', label: '📚 Browse' }, { key: 'foryou', label: '✨ For You' }].map(tab => (
-          <button key={tab.key} onClick={() => setActiveTab(tab.key as DiscoveryTab)} style={{ fontSize: 11, padding: '8px 14px', border: 'none', borderBottom: '2px solid', background: 'transparent', borderBottomColor: activeTab === tab.key ? 'var(--gold)' : 'transparent', color: activeTab === tab.key ? 'var(--gold)' : 'var(--text2)', fontFamily: "'JetBrains Mono', monospace", cursor: 'pointer', letterSpacing: '0.08em', transition: 'all 0.15s', marginBottom: -1 }}>
+          <button key={tab.key} onClick={() => setActiveTab(tab.key as DiscoveryTab)} className={`segmented-item${activeTab === tab.key ? ' active' : ''}`} style={{ flex: 1, minHeight: 44 }}>
             {tab.label}
           </button>
         ))}
@@ -285,13 +285,13 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
           <div style={{ fontSize: 11, color: 'var(--text2)' }}>{trendingLoading ? 'Loading popular books...' : `${trendingBooks.length} books trending now`}</div>
           {trendingLoading && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, paddingBottom: 8 }}>
-              {[1,2,3,4,5].map(i => <div key={i} style={{ minWidth: 0, height: 190, background: 'var(--border)', borderRadius: 6, animation: 'pulse 1.5s ease-in-out infinite' }} />)}
+              {[1,2,3,4,5].map(i => <div key={i} style={{ minWidth: 0, height: 190, background: 'var(--fill-1)', borderRadius: 'var(--r-md)', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
             </div>
           )}
           {trendingError && !trendingLoading && (
             <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text2)', fontSize: 11 }}>
               Could not load trending books.
-              <button onClick={() => { setTrendingError(false); setTrendingLoading(true); fetchTrending(20).then(d => { setTrendingBooks(d); setTrendingLoading(false); }).catch(() => { setTrendingError(true); setTrendingLoading(false); }); }} style={{ display: 'block', margin: '8px auto 0', padding: '6px 16px', borderRadius: 4, background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: "'JetBrains Mono', monospace" }}>↻ Retry</button>
+              <button onClick={() => { setTrendingError(false); setTrendingLoading(true); fetchTrending(20).then(d => { setTrendingBooks(d); setTrendingLoading(false); }).catch(() => { setTrendingError(true); setTrendingLoading(false); }); }} style={{ display: 'block', margin: '8px auto 0', padding: '6px 16px', minHeight: 36, borderRadius: 'var(--r-pill)', background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>↻ Retry</button>
             </div>
           )}
           {!trendingLoading && !trendingError && trendingBooks.length > 0 && (
@@ -307,20 +307,20 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {GENRES.map(genre => (
-              <button key={genre} onClick={() => setSelectedGenre(genre)} style={{ fontSize: 11, padding: '5px 12px', borderRadius: 20, border: '1px solid', background: selectedGenre === genre ? 'rgba(201,168,76,0.12)' : 'transparent', borderColor: selectedGenre === genre ? 'var(--gold)' : 'var(--card-border)', color: selectedGenre === genre ? 'var(--gold)' : 'var(--text2)', fontFamily: "'JetBrains Mono', monospace", cursor: 'pointer', letterSpacing: '0.08em', transition: 'all 0.15s' }}>
+              <button key={genre} onClick={() => setSelectedGenre(genre)} style={{ fontSize: 12, padding: '0 14px', minHeight: 36, borderRadius: 'var(--r-pill)', border: '1px solid', background: selectedGenre === genre ? 'var(--gold-bg-hover)' : 'var(--fill-1)', borderColor: selectedGenre === genre ? 'var(--gold)' : 'transparent', color: selectedGenre === genre ? 'var(--gold)' : 'var(--text2)', fontFamily: 'var(--font-ui)', cursor: 'pointer', transition: 'all 0.15s' }}>
                 {genre}
               </button>
             ))}
           </div>
           {genreLoading && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, paddingBottom: 8 }}>
-              {[1,2,3,4,5,6].map(i => <div key={i} style={{ minWidth: 0, height: 190, background: 'var(--border)', borderRadius: 6, animation: 'pulse 1.5s ease-in-out infinite' }} />)}
+              {[1,2,3,4,5,6].map(i => <div key={i} style={{ minWidth: 0, height: 190, background: 'var(--fill-1)', borderRadius: 'var(--r-md)', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
             </div>
           )}
           {genreError && !genreLoading && (
             <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text2)', fontSize: 11 }}>
               Could not load {selectedGenre} books.
-              <button onClick={() => { setGenreError(false); setGenreLoading(true); fetchSubject(selectedGenre, 24).then(d => { setGenreBooks(d.works); setGenreLoading(false); }).catch(() => { setGenreError(true); setGenreLoading(false); }); }} style={{ display: 'block', margin: '8px auto 0', padding: '6px 16px', borderRadius: 4, background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: "'JetBrains Mono', monospace" }}>↻ Retry</button>
+              <button onClick={() => { setGenreError(false); setGenreLoading(true); fetchSubject(selectedGenre, 24).then(d => { setGenreBooks(d.works); setGenreLoading(false); }).catch(() => { setGenreError(true); setGenreLoading(false); }); }} style={{ display: 'block', margin: '8px auto 0', padding: '6px 16px', minHeight: 36, borderRadius: 'var(--r-pill)', background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>↻ Retry</button>
             </div>
           )}
           {!genreLoading && !genreError && genreBooks.length > 0 && (
@@ -340,7 +340,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
           {preferences && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {[{ key: 'all', label: 'All for you' }, { key: 'genre', label: preferences.topGenres[0]?.genre || 'By genre' }, { key: 'author', label: preferences.topAuthors[0]?.author?.split(' ').pop() || 'By author' }].map(tab => (
-                <button key={tab.key} onClick={() => setActiveFilter(tab.key as FilterMode)} style={{ fontSize: 11, padding: '5px 12px', borderRadius: 4, border: '1px solid', background: activeFilter === tab.key ? 'rgba(201,168,76,0.12)' : 'transparent', borderColor: activeFilter === tab.key ? 'var(--gold)' : 'var(--card-border)', color: activeFilter === tab.key ? 'var(--gold)' : 'var(--text2)', fontFamily: "'JetBrains Mono', monospace", cursor: 'pointer', transition: 'all 0.15s' }}>
+                <button key={tab.key} onClick={() => setActiveFilter(tab.key as FilterMode)} style={{ fontSize: 12, padding: '0 14px', minHeight: 36, borderRadius: 'var(--r-pill)', border: '1px solid', background: activeFilter === tab.key ? 'var(--gold-bg-hover)' : 'var(--fill-1)', borderColor: activeFilter === tab.key ? 'var(--gold)' : 'transparent', color: activeFilter === tab.key ? 'var(--gold)' : 'var(--text2)', fontFamily: 'var(--font-ui)', cursor: 'pointer', transition: 'all 0.15s' }}>
                   {tab.label}
                 </button>
               ))}
@@ -404,13 +404,13 @@ function DiscoveryCard({ book, libraryBooks, onAdd, onQuickAdd }: CardProps & { 
   return <>
     <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, cursor: 'pointer' }} onClick={() => setShowDetail(true)}>
       <div style={{ position: 'relative' }}>
-        <div style={{ width: '100%', aspectRatio: '2 / 3', background: 'var(--bg2)', borderRadius: 6, position: 'relative', overflow: 'hidden' }}>
+        <div style={{ width: '100%', aspectRatio: '2 / 3', background: 'var(--fill-1)', borderRadius: 'var(--r-xs)', position: 'relative', overflow: 'hidden' }}>
           {book.coverUrl && <img src={book.coverUrl} alt={book.title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={e => { const el = e.currentTarget; el.style.display = 'none'; const fallback = el.nextElementSibling as HTMLElement; if (fallback) fallback.style.display = 'flex'; }} />}
           <div style={{ width: '100%', height: '100%', position: 'absolute', inset: 0, display: book.coverUrl ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📖</div>
         </div>
-        {'readinglogCount' in book && book.readinglogCount && <div style={{ position: 'absolute', bottom: 4, left: 4, background: 'var(--bg2)', borderRadius: 4, padding: '2px 6px', fontSize: 11, color: 'var(--gold)' }}>👥 {formatCount(book.readinglogCount)}</div>}
+        {'readinglogCount' in book && book.readinglogCount && <div style={{ position: 'absolute', bottom: 4, left: 4, background: 'rgba(10,12,20,0.66)', borderRadius: 'var(--r-pill)', padding: '2px 8px', fontSize: 11, color: '#ecd07a', fontVariantNumeric: 'tabular-nums' }}>👥 {formatCount(book.readinglogCount)}</div>}
         <button type="button" onClick={e => { e.stopPropagation(); void quickAdd(); }} disabled={saving || inLibrary}
-          style={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44, background: 'rgba(7,9,15,0.8)', border: 'none', borderRadius: '0 6px 0 6px', cursor: inLibrary ? 'default' : 'pointer', fontSize: 18, lineHeight: 1 }}
+          style={{ position: 'absolute', top: 4, right: 4, width: 44, height: 44, background: 'rgba(10,12,20,0.55)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 'var(--r-pill)', cursor: inLibrary ? 'default' : 'pointer', fontSize: 18, lineHeight: 1 }}
           aria-label={inLibrary ? `${book.title} already in library` : `Add ${book.title} to library`} aria-pressed={inLibrary}>{inLibrary ? '❤️' : '🤍'}</button>
       </div>
       <div style={{ overflow: 'hidden' }}>
@@ -423,16 +423,16 @@ function DiscoveryCard({ book, libraryBooks, onAdd, onQuickAdd }: CardProps & { 
     {showDetail && <ModalPortal><div className="modal-overlay" onClick={() => setShowDetail(false)}>
       <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: 420, padding: 0, overflow: 'hidden' }}>
         <div style={{ display: 'flex', gap: 14, padding: 20 }}>
-          {book.coverUrl ? <img src={book.coverUrl} alt={book.title} style={{ width: 80, height: 120, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }} /> : <div style={{ width: 80, height: 120, background: 'var(--bg2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📖</div>}
+          {book.coverUrl ? <img src={book.coverUrl} alt={book.title} style={{ width: 80, height: 120, objectFit: 'cover', borderRadius: 'var(--r-xs)', flexShrink: 0 }} /> : <div style={{ width: 80, height: 120, background: 'var(--fill-1)', borderRadius: 'var(--r-xs)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📖</div>}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "'Libre Baskerville', serif", fontSize: 14, color: 'var(--text)', marginBottom: 4 }}>{book.title}</div>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--text)', marginBottom: 4 }}>{book.title}</div>
             <div style={{ fontSize: 11, color: 'var(--text2)' }}>{book.author}</div>
             {book.rating && <div style={{ fontSize: 11, color: 'var(--gold)' }}>{'★'.repeat(Math.round(book.rating))} {book.rating.toFixed(1)} / 5</div>}
             <div style={{ fontSize: 11, color: 'var(--text3)' }}>{book.pages && `${book.pages}p`} {book.year && `· ${book.year}`} {book.genre && `· ${book.genre}`}</div>
           </div>
         </div>
         {book.description && <div style={{ padding: '0 20px 16px', fontSize: 11, color: 'var(--text2)', lineHeight: 1.6, maxHeight: 120, overflowY: 'auto' }}>{book.description.slice(0, 400)}</div>}
-        <div style={{ padding: '12px 20px', borderTop: '1px solid var(--card-border)', display: 'flex', gap: 8 }}>
+        <div style={{ padding: '12px 20px', borderTop: '1px solid var(--glass-stroke)', display: 'flex', gap: 8 }}>
           <button type="button" className="btn-gold" style={{ flex: 1, minHeight: 44 }} onClick={() => { onAdd(book); setShowDetail(false); }}>+ Add to Library</button>
           <button type="button" className="btn-ghost" style={{ minHeight: 44 }} onClick={() => setShowDetail(false)}>Close</button>
         </div>
@@ -442,7 +442,7 @@ function DiscoveryCard({ book, libraryBooks, onAdd, onQuickAdd }: CardProps & { 
 }
 
 function RecommendationSection({ section, ...cardProps }: { section: { title: string; books: Recommendation[]; loading: boolean } } & CardProps) {
-  if (section.loading) return <div><SectionHeader title={section.title} /><div style={{ height: 200, background: 'var(--bg2)', borderRadius: 6 }} /></div>;
+  if (section.loading) return <div><SectionHeader title={section.title} /><div style={{ height: 200, background: 'var(--fill-1)', borderRadius: 'var(--r-md)' }} /></div>;
   if (!section.books.length) return null;
   return <div><SectionHeader title={section.title} count={section.books.length} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>{section.books.map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}</div></div>;
 }
@@ -451,7 +451,7 @@ function GenreSection({ genre, ...cardProps }: { genre: string | undefined } & C
   const [books, setBooks] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => { if (!genre) return; setLoading(true); olSearchByGenre(genre, undefined, undefined, 8).then(data => { setBooks(data || []); setLoading(false); }).catch(() => setLoading(false)); }, [genre]);
-  if (loading) return <div style={{ height: 200, background: 'var(--bg2)', borderRadius: 6 }} />;
+  if (loading) return <div style={{ height: 200, background: 'var(--fill-1)', borderRadius: 'var(--r-md)' }} />;
   return books.length ? <div><SectionHeader title={`${genre} — highly rated`} count={books.length} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>{books.map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}</div></div> : null;
 }
 
@@ -459,7 +459,7 @@ function AuthorSection({ author, ...cardProps }: { author: string } & CardProps)
   const [books, setBooks] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => { olSearchByAuthor(author).then(data => { setBooks(data || []); setLoading(false); }).catch(() => setLoading(false)); }, [author]);
-  if (loading) return <div style={{ height: 200, background: 'var(--bg2)', borderRadius: 6 }} />;
+  if (loading) return <div style={{ height: 200, background: 'var(--fill-1)', borderRadius: 'var(--r-md)' }} />;
   return books.length ? <div><SectionHeader title={`More by ${author}`} count={books.length} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>{books.map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}</div></div> : null;
 }
 

@@ -56,12 +56,12 @@ const selectStyle: React.CSSProperties = {
   width: '100%',
   minWidth: 0,
   height: 44,
-  background: 'var(--bg2)',
-  border: '1px solid var(--card-border)',
-  borderRadius: 6,
+  background: 'var(--fill-1)',
+  border: '1px solid var(--glass-stroke)',
+  borderRadius: 'var(--r-sm)',
   padding: '0 8px',
   color: 'var(--text)',
-  fontFamily: "'JetBrains Mono', monospace",
+  fontFamily: 'var(--font-ui)',
 };
 
 const filterLabelStyle: React.CSSProperties = {
@@ -160,7 +160,7 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
 
       {/* Header */}
       <div>
-        <div style={{ fontFamily: "'Libre Baskerville', serif", fontSize: 16, color: 'var(--text)' }}>Library</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text)' }}>Library</div>
         <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
           {matches.length === books.length ? `${books.length} total` : `${matches.length} of ${books.length}`}
         </div>
@@ -187,11 +187,11 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
               onClick={() => setStatus(tab.key)}
               aria-pressed={active}
               style={{
-                flexShrink: 0, minHeight: 44, padding: '0 12px', borderRadius: 6, border: '1px solid',
-                borderColor: active ? 'var(--gold)' : 'var(--card-border)',
-                background: active ? 'var(--gold-bg-hover)' : 'transparent',
+                flexShrink: 0, minHeight: 44, padding: '0 14px', borderRadius: 'var(--r-pill)', border: '1px solid',
+                borderColor: active ? 'var(--gold)' : 'transparent',
+                background: active ? 'var(--gold-bg-hover)' : 'var(--fill-1)',
                 color: active ? 'var(--gold)' : 'var(--text2)',
-                fontSize: 12, fontFamily: "'JetBrains Mono', monospace", cursor: 'pointer' }}
+                fontSize: 12, fontFamily: 'var(--font-ui)', cursor: 'pointer' }}
             >
               {tab.label} {statusCounts[tab.key]}
             </button>
@@ -250,7 +250,7 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh }: B
 function Section({ title, count, color, children }: { title: string; count: number; color: string; children: React.ReactNode }) {
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ position: 'sticky', top: 'var(--header-h)', zIndex: 10, background: 'var(--bg)', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 12, fontWeight: 600, color }}>
+      <div style={{ position: 'sticky', top: 'var(--header-h)', zIndex: 10, background: 'var(--glass-2)', backdropFilter: 'blur(var(--blur-2))', WebkitBackdropFilter: 'blur(var(--blur-2))', padding: '6px 10px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 600, color }}>
         {title} ({count})
       </div>
       {children}
@@ -269,11 +269,11 @@ function BookRow({ book, onOpen }: { book: Book; onOpen: () => void }) {
           src={book.cover_url}
           alt=""
           loading="lazy"
-          style={{ width: 48, height: 72, objectFit: 'cover', borderRadius: 4, flexShrink: 0, background: 'var(--border)' }}
+          style={{ width: 48, height: 72, objectFit: 'cover', borderRadius: 'var(--r-xs)', flexShrink: 0, background: 'var(--fill-1)' }}
           onError={() => setCoverFailed(true)}
         />
       ) : (
-        <div style={{ width: 48, height: 72, background: 'var(--border)', borderRadius: 4, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>📖</div>
+        <div style={{ width: 48, height: 72, background: 'var(--fill-1)', borderRadius: 'var(--r-xs)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>📖</div>
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
@@ -282,7 +282,7 @@ function BookRow({ book, onOpen }: { book: Book; onOpen: () => void }) {
         <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{book.author}</div>
         {book.status === 'reading' && book.current_page != null && <>
           <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4 }}>p. {book.current_page}{book.pages ? ` / ${book.pages}` : ''}</div>
-          {book.pages && <div role="progressbar" aria-valuenow={book.current_page} aria-valuemax={book.pages} style={{ height: 3, marginTop: 3, background: 'var(--border-strong)', borderRadius: 2, overflow: 'hidden' }}><div style={{ height: '100%', width: `${Math.min(100, book.current_page / book.pages * 100)}%`, background: 'var(--gold)' }} /></div>}
+          {book.pages && <div role="progressbar" aria-valuenow={book.current_page} aria-valuemax={book.pages} style={{ height: 3, marginTop: 3, background: 'var(--fill-2)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${Math.min(100, book.current_page / book.pages * 100)}%`, background: 'var(--gold)' }} /></div>}
         </>}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2, marginTop: 4, fontSize: 11, color: 'var(--text3)' }}>
           <span style={{ color: statusStyle.color }}>{statusStyle.label}</span>

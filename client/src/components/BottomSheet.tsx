@@ -84,8 +84,9 @@ export default function BottomSheet({ open, onClose, children, maxHeight = '85dv
         style={{
           position: 'fixed',
           inset: 0,
-          background: 'rgba(0,0,0,0.7)',
+          background: 'rgba(0,0,0,0.42)',
           backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
           zIndex: 200,
           opacity,
           transition: 'opacity 0.3s ease' }}
@@ -103,9 +104,11 @@ export default function BottomSheet({ open, onClose, children, maxHeight = '85dv
           left: 0,
           right: 0,
           maxHeight,
-          background: 'var(--bg2)',
-          borderTop: '1px solid var(--border-strong)',
-          borderRadius: '16px 16px 0 0',
+          background: 'var(--glass-3)',
+          backdropFilter: 'blur(var(--blur-3)) saturate(180%)',
+          WebkitBackdropFilter: 'blur(var(--blur-3)) saturate(180%)',
+          borderTop: '1px solid var(--glass-stroke)',
+          borderRadius: 'var(--r-xl) var(--r-xl) 0 0',
           zIndex: 201,
           transform: translateY,
           transition: open
@@ -113,7 +116,7 @@ export default function BottomSheet({ open, onClose, children, maxHeight = '85dv
             : 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 -8px 40px rgba(0,0,0,0.5)' }}
+          boxShadow: 'var(--glass-highlight), 0 -10px 40px rgba(0,0,0,0.35)' }}
       >
         {/* Drag handle */}
         <div style={{
@@ -122,10 +125,10 @@ export default function BottomSheet({ open, onClose, children, maxHeight = '85dv
           padding: '10px 0 0',
           flexShrink: 0 }}>
           <div style={{
-            width: 36,
-            height: 4,
-            background: 'var(--border-strong)',
-            borderRadius: 2 }} />
+            width: 40,
+            height: 5,
+            background: 'var(--fill-2)',
+            borderRadius: 'var(--r-pill)' }} />
         </div>
 
         {/* Content */}

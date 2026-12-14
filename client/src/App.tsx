@@ -29,7 +29,7 @@ const BookForm = lazy(() => import('./components/BookForm'));
 function PageLoader() {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-      <div style={{ color: 'var(--text2)', fontSize: 11, textTransform: 'uppercase' }}>Loading...</div>
+      <div style={{ color: 'var(--text2)', fontSize: 11 }}>Loading...</div>
     </div>
   );
 }
@@ -38,7 +38,7 @@ function ModalLoader() {
   return (
     <div className="modal-overlay">
       <div className="modal-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 200 }}>
-        <div style={{ color: 'var(--text2)', fontSize: 11, textTransform: 'uppercase' }}>Loading...</div>
+        <div style={{ color: 'var(--text2)', fontSize: 11 }}>Loading...</div>
       </div>
     </div>
   );
@@ -68,7 +68,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div style={{ background: 'var(--bg3)', border: '1px solid rgba(201,168,76,0.2)', borderRadius: 16, padding: 24, width: '100%', maxWidth: 340 }}>
+    <div style={{ background: 'var(--glass-3)', backdropFilter: 'blur(var(--blur-3)) saturate(180%)', WebkitBackdropFilter: 'blur(var(--blur-3)) saturate(180%)', border: '1px solid var(--glass-stroke)', boxShadow: 'var(--glass-highlight), var(--glass-shadow)', borderRadius: 'var(--r-xl)', padding: 24, width: '100%', maxWidth: 340 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--gold)' }}>CHANGE PASSWORD</span>
         <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text3)', fontSize: 18, cursor: 'pointer' }}>✕</button>
@@ -78,13 +78,13 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       ) : (
         <form onSubmit={handleSubmit}>
           <label style={{ display: 'block', fontSize: 11, color: 'var(--text2)', marginBottom: 6 }}>Current Password</label>
-          <input type="password" value={current} onChange={e => setCurrent(e.target.value)} required style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--border)', border: '1px solid var(--card-border)', borderRadius: 8, color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
+          <input type="password" value={current} onChange={e => setCurrent(e.target.value)} required style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)', color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
           <label style={{ display: 'block', fontSize: 11, color: 'var(--text2)', marginBottom: 6 }}>New Password</label>
-          <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} required minLength={8} style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--border)', border: '1px solid var(--card-border)', borderRadius: 8, color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
+          <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} required minLength={8} style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)', color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
           <label style={{ display: 'block', fontSize: 11, color: 'var(--text2)', marginBottom: 6 }}>Confirm New Password</label>
-          <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} required style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--border)', border: '1px solid var(--card-border)', borderRadius: 8, color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
+          <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} required style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)', color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
           {error && <div style={{ fontSize: 11, color: '#fc8181', marginBottom: 12 }}>{error}</div>}
-          <button type="submit" disabled={loading} style={{ width: '100%', padding: '12px', background: loading ? 'rgba(201,168,76,0.2)' : 'linear-gradient(135deg, #c9a84c, #b8943f)', border: 'none', borderRadius: 8, color: 'var(--bg)', fontSize: 12, fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer' }}>{loading ? 'Updating...' : 'UPDATE PASSWORD'}</button>
+          <button type="submit" disabled={loading} style={{ width: '100%', padding: '12px', background: loading ? 'rgba(201,168,76,0.2)' : 'linear-gradient(135deg, #c9a84c, #b8943f)', border: 'none', borderRadius: 'var(--r-sm)', color: 'var(--bg)', fontSize: 12, fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer' }}>{loading ? 'Updating...' : 'UPDATE PASSWORD'}</button>
         </form>
       )}
     </div>
@@ -523,7 +523,7 @@ export default function App() {
   }
 
   return (
-    <div style={{ background: 'var(--bg)', minHeight: '100dvh', color: 'var(--text)', fontFamily: "'JetBrains Mono', monospace", position: 'relative' }}>
+    <div style={{ background: 'transparent', minHeight: '100dvh', color: 'var(--text)', fontFamily: 'var(--font-ui)', position: 'relative' }}>
 
       {/* ── HEADER ── */}
       <div className="site-top">
@@ -543,7 +543,6 @@ export default function App() {
             <button
               onClick={() => setShowScanner(true)}
               className="btn-gold"
-              style={{ fontSize: 11, padding: '4px 12px' }}
               title="Scan barcode"
             >
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -560,42 +559,43 @@ export default function App() {
             {/* Tools dropdown */}
             <button
               data-tools-toggle
+              className="btn-circle"
               onClick={(e) => { e.stopPropagation(); setShowToolsMenu(!showToolsMenu); }}
-              style={{ width: 44, height: 44, background: 'none', border: '1px solid var(--card-border)', borderRadius: 6, cursor: 'pointer', color: 'var(--text2)', fontSize: 16, lineHeight: 1 }}
               aria-label="Tools"
               title="Tools"
             >
               ⋮
             </button>
             {showToolsMenu && (
-              <div data-tools-menu style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 12, display: 'flex', flexDirection: 'column', gap: 0, background: 'var(--bg3)', border: '1px solid var(--card-border)', borderRadius: 8, overflow: 'hidden', zIndex: 100, minWidth: 180, maxWidth: 'calc(100vw - 24px)', boxShadow: '0 8px 24px var(--shadow)' }}>
+              <div data-tools-menu className="glass-menu" style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 12, zIndex: 100, minWidth: 180, maxWidth: 'calc(100vw - 24px)' }}>
                 <button
                   onClick={() => { toggleTheme(); setShowToolsMenu(false); }}
-                  style={{ background: 'none', border: 'none', color: 'var(--text)', minHeight: 44, padding: '0 16px', cursor: 'pointer', fontSize: 13, textAlign: 'left', fontFamily: "'JetBrains Mono', monospace" }}
+                  className="glass-menu-item"
                 >
                   {theme === 'dark' ? '☀️ Light mode' : '🌙 Dark mode'}
                 </button>
                 <button
                   onClick={() => { handleExport(); setShowToolsMenu(false); }}
-                  style={{ background: 'none', border: 'none', color: 'var(--text)', minHeight: 44, padding: '0 16px', cursor: 'pointer', fontSize: 13, textAlign: 'left', fontFamily: "'JetBrains Mono', monospace" }}
+                  className="glass-menu-item"
                 >
                   ↓ Export JSON
                 </button>
                 <button
                   onClick={() => { handleImportClick(); setShowToolsMenu(false); }}
-                  style={{ background: 'none', border: 'none', color: 'var(--text)', minHeight: 44, padding: '0 16px', cursor: 'pointer', fontSize: 13, textAlign: 'left', fontFamily: "'JetBrains Mono', monospace" }}
+                  className="glass-menu-item"
                 >
                   ↑ Import JSON
                 </button>
                 <button
                   onClick={() => { setShowChangePassword(true); setShowToolsMenu(false); }}
-                  style={{ background: 'none', border: 'none', color: 'var(--text)', minHeight: 44, padding: '0 16px', cursor: 'pointer', fontSize: 13, textAlign: 'left', fontFamily: "'JetBrains Mono', monospace" }}
+                  className="glass-menu-item"
                 >
                   🔑 Change Password
                 </button>
                 <button
                   onClick={() => { handleLogout(); setShowToolsMenu(false); }}
-                  style={{ background: 'none', border: 'none', color: 'var(--red)', minHeight: 44, padding: '0 16px', cursor: 'pointer', fontSize: 13, textAlign: 'left', fontFamily: "'JetBrains Mono', monospace" }}
+                  className="glass-menu-item"
+                  style={{ color: 'var(--red)' }}
                 >
                   ↩ Log out {username ? `(${username})` : ''}
                 </button>
@@ -626,7 +626,7 @@ export default function App() {
           <span style={{ color: 'var(--gold)' }}>🔄 New version available</span>
           <button
             onClick={() => { setSwUpdateAvailable(false); window.location.reload(); }}
-            style={{ background: 'rgba(201,168,76,0.15)', border: '1px solid rgba(201,168,76,0.3)', borderRadius: 4, padding: '2px 10px', color: 'var(--gold)', cursor: 'pointer', fontSize: 11, fontFamily: "'JetBrains Mono', monospace" }}
+            style={{ background: 'rgba(201,168,76,0.15)', border: '1px solid rgba(201,168,76,0.3)', borderRadius: 'var(--r-pill)', padding: '2px 10px', color: 'var(--gold)', cursor: 'pointer', fontSize: 11, fontFamily: 'var(--font-ui)' }}
           >
             Update
           </button>
@@ -672,8 +672,8 @@ export default function App() {
             {isInitialLoad && books.length === 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className="skeleton" style={{ width: 120, height: 18, borderRadius: 4 }} />
-                  <div className="skeleton" style={{ width: 70, height: 32, borderRadius: 4 }} />
+                  <div className="skeleton" style={{ width: 120, height: 18, borderRadius: 'var(--r-sm)' }} />
+                  <div className="skeleton" style={{ width: 70, height: 32, borderRadius: 'var(--r-sm)' }} />
                 </div>
                 <SkeletonList count={5} />
               </div>
@@ -704,33 +704,16 @@ export default function App() {
       {/* ── FLOATING ACTION BUTTON ── */}
       <button
         onClick={handleAddBook}
-        style={{
-          position: 'fixed',
-          bottom: 'calc(68px + env(safe-area-inset-bottom, 0px) + 12px)',
-          right: 20,
-          width: 52,
-          height: 52,
-          borderRadius: '50%',
-          background: 'linear-gradient(135deg, #c9a84c, #b8943f)',
-          border: 'none',
-          color: 'var(--bg)',
-          fontSize: 24,
-          fontWeight: 700,
-          cursor: 'pointer',
-          boxShadow: '0 4px 20px rgba(201,168,76,0.4)',
-          zIndex: 90,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          lineHeight: 1 }}
+        className="fab"
         title="Add book"
+        aria-label="Add book"
       >
-        +
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
 
       {/* ── CHANGE PASSWORD MODAL ── */}
       {showChangePassword && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.42)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
         </div>
       )}
@@ -818,8 +801,8 @@ export default function App() {
         <div className="scan-overlay">
           <div className="scan-overlay-inner">
             <div style={{ color: 'var(--gold)', fontSize: 11, marginBottom: 12 }}>Looking up ISBN...</div>
-            <div style={{ width: 120, height: 2, background: 'var(--card-border)', borderRadius: 1, overflow: 'hidden' }}>
-              <div style={{ height: '100%', background: 'var(--gold)', borderRadius: 1, animation: 'scanBar 1.5s ease-in-out infinite', width: '60%' }} />
+            <div style={{ width: 120, height: 2, background: 'var(--fill-2)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}>
+              <div style={{ height: '100%', background: 'var(--gold)', borderRadius: 'var(--r-pill)', animation: 'scanBar 1.5s ease-in-out infinite', width: '60%' }} />
             </div>
           </div>
         </div>
@@ -896,30 +879,30 @@ export default function App() {
           background: linear-gradient(
             90deg,
             var(--border) 25%,
-            rgba(255,255,255,0.08) 50%,
+            var(--fill-2) 50%,
             var(--border) 75%
           );
           background-size: 200% 100%;
           animation: shimmer 1.4s ease-in-out infinite;
-          border-radius: 4px;
+          border-radius: var(--r-sm);
         }
         @keyframes shimmer {
           0%   { background-position: 200% 0; }
           100% { background-position: -200% 0; }
         }
         .skeleton-card {
-          background: rgba(13,17,32,0.60);
-          backdrop-filter: blur(18px);
-          border: 1px solid var(--card-border);
-          border-radius: 8px;
+          background: var(--glass-1);
+          border: 1px solid var(--glass-stroke);
+          box-shadow: var(--glass-highlight);
+          border-radius: var(--r-md);
           padding: 14px 16px;
         }
-        .skeleton-cover { width: 48px; height: 72px; border-radius: 4px; flex-shrink: 0; }
+        .skeleton-cover { width: 48px; height: 72px; border-radius: var(--r-xs); flex-shrink: 0; }
         .skeleton-title { width: 70%; height: 14px; }
         .skeleton-author { width: 45%; height: 11px; }
         .skeleton-meta { width: 55%; height: 10px; }
         .skeleton-stars { width: 60px; height: 12px; }
-        .skeleton-btn { width: 36px; height: 28px; border-radius: 3px; }
+        .skeleton-btn { width: 36px; height: 28px; border-radius: var(--r-sm); }
         /* ── Reduced motion ── */
         @media (prefers-reduced-motion: reduce) {
           .page-slide-left,

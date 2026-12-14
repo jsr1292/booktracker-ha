@@ -84,13 +84,13 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
           <img
             src={book.cover_url}
             alt={book.title}
-            style={{ width: 80, height: 120, objectFit: 'cover', borderRadius: 6, flexShrink: 0, boxShadow: '0 4px 20px rgba(0,0,0,0.5)' }}
+            style={{ width: 80, height: 120, objectFit: 'cover', borderRadius: 'var(--r-xs)', flexShrink: 0, boxShadow: '0 4px 20px rgba(0,0,0,0.35)' }}
           />
         ) : (
-          <div style={{ width: 80, height: 120, background: 'var(--border)', borderRadius: 6, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 36 }}>📖</div>
+          <div style={{ width: 80, height: 120, background: 'var(--fill-1)', borderRadius: 'var(--r-xs)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 36 }}>📖</div>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 style={{ fontFamily: "'Libre Baskerville', serif", fontSize: 15, color: 'var(--text)', marginBottom: 6, lineHeight: 1.3 }}>{book.title}</h2>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 15, color: 'var(--text)', marginBottom: 6, lineHeight: 1.3 }}>{book.title}</h2>
           <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 8 }}>{book.author}</div>
           {book.rating && (
             <div style={{ fontSize: 14, color: 'var(--gold)', marginBottom: 6 }} className="stars">
@@ -111,14 +111,14 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
         <div style={{ marginBottom: 16 }}>
           {book.current_page != null && <>
             <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 5 }}>p. {book.current_page}{book.pages ? ` / ${book.pages}` : ''}</div>
-            {book.pages && <div role="progressbar" aria-valuenow={book.current_page} aria-valuemax={book.pages} style={{ height: 4, background: 'var(--border-strong)', borderRadius: 2, overflow: 'hidden' }}>
+            {book.pages && <div role="progressbar" aria-valuenow={book.current_page} aria-valuemax={book.pages} style={{ height: 4, background: 'var(--fill-2)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}>
               <div style={{ width: `${Math.min(100, book.current_page / book.pages * 100)}%`, height: '100%', background: 'var(--gold)' }} />
             </div>}
           </>}
           {onSaveProgress && <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <label style={{ flex: 1, fontSize: 11, color: 'var(--text2)' }}>Current page
               <input value={pageInput} inputMode="numeric" enterKeyHint="done" onChange={e => setPageInput(e.target.value.replace(/\D/g, ''))}
-                style={{ display: 'block', minHeight: 44, width: '100%', marginTop: 4, padding: '0 12px', background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--card-border)', borderRadius: 6 }} />
+                style={{ display: 'block', minHeight: 44, width: '100%', marginTop: 4, padding: '0 12px', background: 'var(--fill-1)', color: 'var(--text)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)' }} />
             </label>
             <button type="button" className="btn-gold" style={{ alignSelf: 'flex-end', flexShrink: 0 }} onClick={async () => {
               const n = Number(pageInput);
@@ -147,8 +147,8 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
       {/* Description */}
       {book.description && (
         <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 6, fontFamily: "'JetBrains Mono', monospace" }}>Description</div>
-          <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7, background: 'var(--border)', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--card-border)' }}>
+          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 6, fontFamily: 'var(--font-ui)' }}>Description</div>
+          <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7, background: 'var(--glass-1)', padding: '10px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--glass-stroke)', boxShadow: 'var(--glass-highlight)' }}>
             {book.description.length > 400 ? book.description.slice(0, 400) + '...' : book.description}
           </div>
         </div>
@@ -157,8 +157,8 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
       {/* Notes */}
       {book.notes && (
         <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 6, fontFamily: "'JetBrains Mono', monospace" }}>Notes</div>
-          <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7, background: 'var(--border)', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--card-border)' }}>
+          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 6, fontFamily: 'var(--font-ui)' }}>Notes</div>
+          <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7, background: 'var(--glass-1)', padding: '10px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--glass-stroke)', boxShadow: 'var(--glass-highlight)' }}>
             {book.notes}
           </div>
         </div>
@@ -167,12 +167,12 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
       {/* More by this author */}
       {(authorWorksLoading || authorWorks.length > 0) && book.author && (
         <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 8, fontFamily: "'JetBrains Mono', monospace", display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 8, fontFamily: 'var(--font-ui)', display: 'flex', alignItems: 'center', gap: 6 }}>
             More by <span style={{ color: 'var(--gold)' }}>{book.author}</span>
           </div>
           {authorWorksLoading ? (
             <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 8 }}>
-              {[1,2,3,4].map(i => <div key={i} style={{ width: 84, height: 114, background: 'var(--border)', borderRadius: 6, flexShrink: 0 }} />)}
+              {[1,2,3,4].map(i => <div key={i} style={{ width: 84, height: 114, background: 'var(--fill-1)', borderRadius: 'var(--r-xs)', flexShrink: 0 }} />)}
             </div>
           ) : (
             <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 8, scrollSnapType: 'x mandatory' }}>
@@ -188,7 +188,7 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
       <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
         <button
           onClick={onEdit}
-          style={{ flex: 1, minHeight: 44, borderRadius: 6, background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: "'JetBrains Mono', monospace", transition: 'all 0.15s' }}
+          style={{ flex: 1, minHeight: 44, borderRadius: 'var(--r-sm)', background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', color: 'var(--gold)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-ui)', transition: 'all 0.15s' }}
           onMouseOver={e => (e.currentTarget.style.background = 'rgba(201,168,76,0.2)')}
           onMouseOut={e => (e.currentTarget.style.background = 'rgba(201,168,76,0.1)')}
         >
@@ -196,7 +196,7 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
         </button>
         <button
           onClick={handleDelete}
-          style={{ flex: 1, minHeight: 44, borderRadius: 6, background: 'rgba(255,77,106,0.15)', border: '1px solid rgba(255,77,106,0.4)', color: '#ff4d6a', fontSize: 11, cursor: 'pointer', fontFamily: "'JetBrains Mono', monospace", transition: 'all 0.15s' }}
+          style={{ flex: 1, minHeight: 44, borderRadius: 'var(--r-sm)', background: 'rgba(255,77,106,0.15)', border: '1px solid rgba(255,77,106,0.4)', color: '#ff4d6a', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-ui)', transition: 'all 0.15s' }}
           onMouseOver={e => (e.currentTarget.style.background = 'rgba(255,77,106,0.25)')}
           onMouseOut={e => (e.currentTarget.style.background = 'rgba(255,77,106,0.15)')}
         >
@@ -218,7 +218,7 @@ function AuthorWorkCard({ work, onAdd }: { work: OLWork; onAdd: () => void }) {
       onMouseEnter={() => setShowTip(true)}
       onMouseLeave={() => setShowTip(false)}
     >
-      <div style={{ width: '100%', height: 114, background: 'var(--border)', borderRadius: 5, position: 'relative', overflow: 'hidden' }}>
+      <div style={{ width: '100%', height: 114, background: 'var(--fill-1)', borderRadius: 'var(--r-xs)', position: 'relative', overflow: 'hidden' }}>
         {coverUrl ? (
           <img src={coverUrl} alt={work.title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
         ) : (
@@ -226,7 +226,7 @@ function AuthorWorkCard({ work, onAdd }: { work: OLWork; onAdd: () => void }) {
         )}
         <button
           onClick={e => { e.stopPropagation(); onAdd(); }}
-          style={{ position: 'absolute', top: 0, right: 0, width: 36, height: 36, background: 'rgba(7,9,15,0.85)', border: 'none', borderRadius: '0 5px 0 5px', color: '#fff', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
+          style={{ position: 'absolute', top: 0, right: 0, width: 36, height: 36, background: 'var(--glass-3)', backdropFilter: 'blur(var(--blur-2))', WebkitBackdropFilter: 'blur(var(--blur-2))', border: 'none', borderRadius: '0 var(--r-xs) 0 var(--r-xs)', color: 'var(--text)', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
           aria-label={`Add ${work.title}`}
         >+</button>
       </div>
@@ -241,8 +241,8 @@ function AuthorWorkCard({ work, onAdd }: { work: OLWork; onAdd: () => void }) {
 function MetaItem({ label, value }: { label: string; value: string | null | undefined }) {
   if (value == null) return null;
   return (
-    <div style={{ background: 'var(--border)', borderRadius: 6, padding: '8px 10px', border: '1px solid var(--card-border)' }}>
-      <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 3, fontFamily: "'JetBrains Mono', monospace" }}>{label}</div>
+    <div style={{ background: 'var(--glass-1)', borderRadius: 'var(--r-md)', padding: '8px 10px', border: '1px solid var(--glass-stroke)', boxShadow: 'var(--glass-highlight)' }}>
+      <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 3, fontFamily: 'var(--font-ui)' }}>{label}</div>
       <div style={{ fontSize: 12, color: 'var(--text)' }}>{value}</div>
     </div>
   );
