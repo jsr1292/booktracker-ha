@@ -39,3 +39,16 @@ test('shared read helpers count past-only, current, zero-day and missing-start r
   expect(countReadsInYear([book], 2026)).toBe(2);
   expect(countReadsInYear([{ ...book, status: 'reading' }], 2026)).toBe(1);
 });
+
+
+test('history overflow is a dedicated validation error, not a runtime RangeError', () => {
+  try {
+    normalizeBook({ ...base, past_reads: Array(101).fill({ date_finished: '2025-01-01' }) });
+    throw new Error('Expected validation to reject overflow');
+  } catch (error) {
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(RangeError);
+    expect((error as Error).name).toBe('ValidationError');
+    expect((error as Error).message).toBe('past_reads cannot exceed 100 reads');
+  }
+});

@@ -146,3 +146,28 @@ test.each([false, true])('export refreshes server cache, falls back offline and 
     expect(await db.books.get(20)).toMatchObject(exported);
   } finally { click.mockRestore(); vi.unstubAllGlobals(); }
 });
+
+
+test.each([false, true])('import does not archive a duplicate of the current finished read, loggedIn=%s', async loggedIn => {
+  auth.loggedIn = loggedIn;
+  const current = { date_started: '2025-01-01', date_finished: '2025-01-10', rating: 4 };
+  const earlier = { date_started: null, date_finished: '2024-01-01', rating: 3 };
+  const existing = book({ status: 'finished', ...current, past_reads: [] });
+  auth.fetchServerBooks.mockResolvedValue([existing]);
+  await db.books.put(existing);
+  await importBooks(file([book({ past_reads: [earlier, current] })]));
+  if (loggedIn) expect(auth.updateServerBook).toHaveBeenCalledExactlyOnceWith(20, { past_reads: [earlier] });
+  else expect((await db.books.get(20))?.past_reads).toEqual([earlier]);
+});
+
+test.each([false, true])('an imported current read is not also kept in history, loggedIn=%s', async loggedIn => {
+  auth.loggedIn = loggedIn;
+  const current = { date_started: null, date_finished: '2025-01-10', rating: 4 };
+  const existing = book({ status: 'finished', past_reads: [current] });
+  auth.fetchServerBooks.mockResolvedValue([existing]);
+  await db.books.put(existing);
+  await importBooks(file([book({ status: 'finished', ...current })]));
+  const expected = { date_finished: current.date_finished, rating: 4, past_reads: [] };
+  if (loggedIn) expect(auth.updateServerBook).toHaveBeenCalledExactlyOnceWith(20, expected);
+  else expect(await db.books.get(20)).toMatchObject(expected);
+});

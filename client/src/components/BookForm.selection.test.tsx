@@ -47,3 +47,52 @@ test('typing a different title drops the picked book\'s Open Library ID', async 
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   expect(onSave.mock.calls[0][0].openlibrary_key).toBeNull();
 });
+
+
+test('new selections replace or clear auto-filled series but preserve user edits', async () => {
+  vi.spyOn(openLibrary, 'fetchWorkDetails')
+    .mockResolvedValueOnce({ genre: null, description: null, series: 'First saga', seriesIndex: 1 })
+    .mockResolvedValueOnce({ genre: null, description: null, series: 'Second saga', seriesIndex: 2 })
+    .mockResolvedValue({ genre: null, description: null });
+  const { default: BookForm } = await import('./BookForm');
+  render(<BookForm onSave={vi.fn()} onCancel={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /More options/ }));
+  const series = screen.getByLabelText('Series name') as HTMLInputElement;
+  const index = screen.getByLabelText('Book number in series') as HTMLInputElement;
+  const pick = () => fireEvent.click(screen.getByRole('button', { name: 'pick' }));
+  pick();
+  await waitFor(() => expect(series.value).toBe('First saga'));
+  pick();
+  await waitFor(() => expect(series.value).toBe('Second saga'));
+  expect(index.value).toBe('2');
+  pick();
+  await waitFor(() => expect(series.value).toBe(''));
+  expect(index.value).toBe('');
+  fireEvent.change(series, { target: { value: 'My saga' } });
+  pick();
+  await act(async () => {});
+  expect(series.value).toBe('My saga');
+});
+
+test('editing a book with a deliberately cleared series never refills it from its work', async () => {
+  vi.spyOn(openLibrary, 'fetchWorkDetails').mockResolvedValue({ genre: 'Fantasy', description: 'Details', series: 'Cleared saga', seriesIndex: 2 });
+  const { default: BookForm } = await import('./BookForm');
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(<BookForm book={{ id: 1, title: 'Book', author: 'Writer', status: 'reading', created_at: '', updated_at: '',
+    openlibrary_key: '/works/OL1W', series: null, series_index: null }} onSave={onSave} onCancel={vi.fn()} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: /More options/ }));
+  expect((screen.getByLabelText('Series name') as HTMLInputElement).value).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ series: null, series_index: null })));
+});
+
+test('scan-provided edition series survives unrelated work-detail enrichment', async () => {
+  vi.spyOn(openLibrary, 'fetchWorkDetails').mockResolvedValue({ genre: 'Fantasy', description: 'Details' });
+  const { default: BookForm } = await import('./BookForm');
+  render(<BookForm initialData={{ title: 'Book', author: 'Writer', openlibrary_key: '/works/OL1W', series: 'Edition saga', series_index: 3 }} onSave={vi.fn()} onCancel={vi.fn()} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: /More options/ }));
+  expect((screen.getByLabelText('Series name') as HTMLInputElement).value).toBe('Edition saga');
+  expect((screen.getByLabelText('Book number in series') as HTMLInputElement).value).toBe('3');
+});

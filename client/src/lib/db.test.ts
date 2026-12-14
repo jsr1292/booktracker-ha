@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Book } from '../types';
+import { localDateISO } from './utils';
 
 const auth = vi.hoisted(() => ({ loggedIn: false, updateServerBook: vi.fn(), createServerBook: vi.fn() }));
 vi.mock('./auth', () => ({
@@ -84,7 +85,7 @@ test('startReread archives one read and resets the current read in one online up
   await db.books.put(original);
   auth.updateServerBook.mockImplementation(async (_id, data) => ({ ...original, ...data }));
   const updated = await startReread(1);
-  expect(updated).toMatchObject({ status: 'reading', date_started: new Date().toISOString().slice(0, 10), date_finished: null, rating: null, current_page: null,
+  expect(updated).toMatchObject({ status: 'reading', date_started: localDateISO(), date_finished: null, rating: null, current_page: null,
     past_reads: [...original.past_reads, { date_started: '2025-01-01', date_finished: '2025-01-05', rating: 4 }] });
   expect(auth.updateServerBook).toHaveBeenCalledTimes(1);
   await expect(startReread(1)).rejects.toThrow(/finished/);
@@ -146,4 +147,15 @@ test('startReread refuses invalid current date order without dropping the comple
   await db.books.put(original);
   await expect(startReread(1)).rejects.toThrow(/date_started/);
   expect(await db.books.get(1)).toMatchObject(original);
+});
+
+
+test('startReread starts on the local calendar day near midnight in Madrid', async () => {
+  vi.stubEnv('TZ', 'Europe/Madrid');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-13T23:30:00Z'));
+  try {
+    await db.books.put({ ...book(4), date_finished: '2025-01-05' });
+    expect((await startReread(1)).date_started).toBe('2026-12-14');
+  } finally { vi.useRealTimers(); vi.unstubAllEnvs(); }
 });

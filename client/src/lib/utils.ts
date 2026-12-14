@@ -135,3 +135,9 @@ export function formatDuration(days: number): string {
   if (days < 365) return `${Math.floor(days / 30)}mo`;
   return `${Math.floor(days / 365)}y`;
 }
+
+/** Calendar date in the device's timezone, for reading dates (not timestamps). */
+export function localDateISO(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}

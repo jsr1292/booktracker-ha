@@ -11,6 +11,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { Book, Stats as AppStats } from '../types';
 import { isLoggedIn } from './auth';
+import { localDateISO } from './utils';
 import { normalizeBook, sanitize, safeDate, cleanPastReads, cleanTags, readsOf, countReadsInYear } from './bookFields';
 
 // ── Dexie database ────────────────────────────────────────────────────────
@@ -380,7 +381,7 @@ export async function startReread(id: number): Promise<Book> {
   const past_reads = cleanPastReads([...(book.past_reads ?? []), {
     date_started, date_finished, rating: book.rating ?? null,
   }]);
-  return updateBook(id, { past_reads, status: 'reading', date_started: new Date().toISOString().slice(0, 10),
+  return updateBook(id, { past_reads, status: 'reading', date_started: localDateISO(),
     date_finished: null, rating: null, current_page: null });
 }
 
@@ -742,6 +743,13 @@ function fillEmptyFields(existing: Partial<Book>, incoming: Partial<Book>): Part
   for (const read of next.past_reads) {
     const key = JSON.stringify([read.date_started, read.date_finished]);
     if (!history.has(key)) history.set(key, read);
+  }
+  // The merged current read is already counted by readsOf; keep it out of history.
+  // Use the resulting row so an incoming current read that fills empty dates is
+  // also removed from old history, while unrelated earlier reads stay intact.
+  const merged = { ...existing, ...updates };
+  if (merged.status === 'finished' && merged.date_finished) {
+    history.delete(JSON.stringify([safeDate(merged.date_started), safeDate(merged.date_finished)]));
   }
   const past_reads = cleanPastReads([...history.values()]);
   if (JSON.stringify(tags) !== JSON.stringify(old.tags)) updates.tags = tags;

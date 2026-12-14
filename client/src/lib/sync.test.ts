@@ -70,7 +70,7 @@ test('initial sync preserves edition and progress fields', async () => {
 });
 
 
-test('legacy POST and PATCH payloads preserve all reading-depth fields', async () => {
+test('local-only creates preserve all reading-depth fields', async () => {
   const fields = { format: 'ebook' as const, series: 'Dune', series_index: 1.5, tags: ['fiction'],
     past_reads: [{ date_started: null, date_finished: '2025-01-01', rating: 4 }] };
   await db.books.put({ ...local, ...fields });
@@ -79,5 +79,26 @@ test('legacy POST and PATCH payloads preserve all reading-depth fields', async (
   await db.books.update(1, { updated_at: '2099-01-01' });
   auth.updateServerBook.mockResolvedValue({ ...local, ...fields, id: 50, updated_at: '2099-01-01' });
   await syncToServer();
-  expect(auth.updateServerBook).toHaveBeenCalledWith(50, expect.objectContaining(fields));
+  expect(auth.updateServerBook).not.toHaveBeenCalled();
+});
+
+
+test('a fresh app load never pushes a stale server-mapped book over a re-read', async () => {
+  vi.resetModules();
+  const { db: freshDb } = await import('./db');
+  const { setServerId } = await import('./serverIdMap');
+  const { fullSync: freshSync } = await import('./sync');
+  const stale = { ...local, status: 'finished' as const, date_finished: '2026-01-01', tags: [], past_reads: [] };
+  const current = { ...local, id: 50, status: 'reading' as const, date_finished: null,
+    updated_at: '2026-12-14', tags: ['favourite'],
+    past_reads: [{ date_started: null, date_finished: '2026-01-01', rating: 5 }] };
+  await freshDb.books.put(stale);
+  setServerId(1, 50);
+  auth.fetchServerBooks.mockResolvedValue([current]);
+  auth.updateServerBook.mockImplementation(async (_id, fields) => ({ ...fields, id: 50, updated_at: '2026-12-15' }));
+  await freshSync();
+  expect(auth.updateServerBook).not.toHaveBeenCalled();
+  expect(auth.createServerBook).not.toHaveBeenCalled();
+  expect(await freshDb.books.get(1)).toMatchObject({ ...current, id: 1 });
+  freshDb.close();
 });

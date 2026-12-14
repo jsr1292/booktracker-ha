@@ -3,7 +3,7 @@ import type { Book } from '../types';
 import SwipeableCard from './SwipeableCard';
 import { haptics } from '../lib/haptics';
 import { updateBook } from '../lib/db';
-import { swipeRightAction } from '../lib/utils';
+import { localDateISO, swipeRightAction } from '../lib/utils';
 
 type StatusFilter = 'all' | Book['status'];
 type SortKey = 'recent' | 'oldest' | 'title' | 'author' | 'rating' | 'pages';
@@ -163,10 +163,10 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh, ini
     const updates: Record<string, unknown> = { status: newStatus };
     if (newStatus === 'finished') {
       // Marking finished — auto-set date_finished to today
-      if (!book.date_finished) updates.date_finished = new Date().toISOString().split('T')[0];
+      if (!book.date_finished) updates.date_finished = localDateISO();
     } else if (newStatus === 'reading') {
       updates.date_finished = null;
-      if (!book.date_started) updates.date_started = new Date().toISOString().split('T')[0];
+      if (!book.date_started) updates.date_started = localDateISO();
     }
     await updateBook(book.id, updates);
     await onRefresh?.();
@@ -338,7 +338,7 @@ function BookRow({ book, onOpen }: { book: Book; onOpen: () => void }) {
           {book.rating ? <span className="stars" aria-label={`${book.rating} out of 5`}>{'★'.repeat(book.rating)}</span> : null}
           {date ? <span>{formatDate(date)}</span> : null}
           {book.series_index != null && book.series ? <span title={book.series}>#{book.series_index}</span> : null}
-          {(book.past_reads?.length ?? 0) > 0 ? <span aria-label={`Re-read ${book.past_reads!.length} ${book.past_reads!.length === 1 ? 'time' : 'times'}`} title="Re-reads">↻ {book.past_reads!.length}</span> : null}
+          {(book.past_reads?.length ?? 0) > 0 ? <span title="Re-reads"><span aria-hidden="true">↻ {book.past_reads!.length}</span><span className="sr-only">re-read {book.past_reads!.length} times</span></span> : null}
           {book.pages ? <span>{book.pages}p</span> : null}
           {book.genre ? <span>{book.genre}</span> : null}
         </div>

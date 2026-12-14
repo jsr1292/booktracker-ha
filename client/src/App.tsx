@@ -17,6 +17,7 @@ import BottomSheet from './components/BottomSheet';
 import BookDetailSheet from './components/BookDetailSheet';
 import { lookupISBN } from './api/bookLookup';
 import { getReadingGoal, setReadingGoal } from './lib/settings';
+import { localDateISO } from './lib/utils';
 
 // Lazy-load heavy components to reduce initial bundle size
 const Achievements = lazy(() => import('./components/Achievements'));
@@ -438,7 +439,7 @@ export default function App() {
         const bookData = {
           title: result.title,
           author: result.author,
-          date_finished: new Date().toISOString().split('T')[0],
+          date_finished: localDateISO(),
           pages: result.pages,
           genre: result.genre,
           cover_url: result.coverUrl,
@@ -447,6 +448,8 @@ export default function App() {
           rating: null,
           isbn: result.isbn,
           openlibrary_key: result.key,
+          series: result.series ?? null,
+          series_index: result.seriesIndex ?? null,
         };
         setInitialFormData(bookData);
         setInitialFormSource('scan');
@@ -782,7 +785,7 @@ export default function App() {
               return updated;
             }}
             onMarkFinished={async () => {
-              const updated = await updateBook(detailBook.id!, { status: 'finished', date_finished: new Date().toISOString().slice(0, 10) });
+              const updated = await updateBook(detailBook.id!, { status: 'finished', date_finished: localDateISO() });
               setDetailBook(updated);
               await fetchBooks();
               await fetchStats();

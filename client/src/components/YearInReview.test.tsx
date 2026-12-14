@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Book } from '../types';
 import YearInReview, { computeYearReview, yearsWithReads } from './YearInReview';
 
+vi.mock('./AnimatedCounter', () => ({ default: ({ value }: { value: number }) => <span>{value}</span> }));
+
 afterEach(cleanup);
 
 const b = (o: Partial<Book> & { title: string }): Book => ({ status: 'finished', created_at: '', updated_at: '', ...o });
@@ -70,4 +72,25 @@ test('renders numbers, switches year, shows empty state and closes', () => {
   cleanup();
   render(<YearInReview books={[]} onClose={onClose} />);
   expect(screen.getByText('No finished books yet')).toBeTruthy();
+});
+
+
+test.each(['Escape', 'Back'])('moves focus into review and returns to the Home card after %s', async action => {
+  const { useState } = await import('react');
+  const { default: Dashboard } = await import('./Dashboard');
+  function Home() {
+    const [year, setYear] = useState<number | null>(null);
+    return <><Dashboard stats={null} books={books} onAddBook={vi.fn()} onBookClick={vi.fn()} onNavigate={vi.fn()} onOpenYearReview={setYear} />
+      {year !== null && <YearInReview books={books} initialYear={year} onClose={() => setYear(null)} />}</>;
+  }
+  render(<Home />);
+  const card = screen.getByRole('button', { name: /Your .* in books/ });
+  // Pointer activation need not focus buttons (e.g. Safari).
+  fireEvent.click(card);
+  const back = screen.getByRole('button', { name: /back/i });
+  expect(document.activeElement).toBe(back);
+  if (action === 'Escape') fireEvent.keyDown(back, { key: 'Escape' });
+  else fireEvent.click(back);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(card);
 });

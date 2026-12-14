@@ -260,7 +260,7 @@ test('history cap rejects create, patch and put without losing existing history'
       method, headers, body: JSON.stringify({ ...body, past_reads: [...past_reads, past_reads[0]] }),
     });
     assert.equal(response.status, 400);
-    assert.match((await response.json()).error, /100/);
+    assert.equal((await response.json()).error, 'past_reads cannot exceed 100 reads');
   }
   assert.equal((await (await server.request(`/api/books/${book.id}`, undefined, headers)).json()).past_reads.length, 100);
 });

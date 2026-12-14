@@ -4,11 +4,11 @@ import type { Book } from '../types';
 
 vi.mock('../lib/openLibrary', () => ({ fetchAuthorWorks: vi.fn(), fetchWorkRatings: vi.fn(), resolveAuthorKey: vi.fn().mockResolvedValue(null), getCoverUrl: vi.fn() }));
 vi.mock('../lib/haptics', () => ({ haptics: {} }));
-const startReread = vi.hoisted(() => vi.fn());
-vi.mock('../lib/db', () => ({ startReread }));
+const { startReread, updateBook } = vi.hoisted(() => ({ startReread: vi.fn(), updateBook: vi.fn() }));
+vi.mock('../lib/db', () => ({ startReread, updateBook }));
 import BookDetailSheet from './BookDetailSheet';
 
-afterEach(() => { cleanup(); startReread.mockReset(); confirmSpy?.mockRestore(); });
+afterEach(() => { cleanup(); startReread.mockReset(); updateBook.mockReset(); confirmSpy?.mockRestore(); });
 let confirmSpy: { mockRestore: () => void } | undefined;
 const book = (current_page: number | null, pages: number | null = 100): Book => ({
   id: 1, title: 'Progress', author: 'Writer', status: 'reading', pages, current_page,
@@ -101,4 +101,32 @@ test('community rating appears once loaded, and nothing shows without data', asy
   render(<BookDetailSheet book={finished()} {...props} openLibraryKey="/works/OL1W" />);
   await waitFor(() => expect(fetchWorkRatings).toHaveBeenCalledTimes(2));
   expect(screen.queryByText(/on Open Library/)).toBeNull();
+});
+
+
+test('removing a history read confirms, saves only remaining entries and refreshes the book', async () => {
+  const first = { date_started: '2024-01-01', date_finished: '2024-01-10', rating: 3 };
+  const second = { date_started: null, date_finished: '2025-01-10', rating: 4 };
+  const updated = finished({ past_reads: [second] });
+  updateBook.mockResolvedValue(updated);
+  confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const onReread = vi.fn();
+  render(<BookDetailSheet book={finished({ past_reads: [first, second] })} {...props} onReread={onReread} />);
+  const remove = screen.getByRole('button', { name: 'Remove read from January 1, 2024 – January 10, 2024' });
+  expect(remove.style.minWidth).toBe('44px');
+  expect(remove.style.minHeight).toBe('44px');
+  fireEvent.click(remove);
+  expect(updateBook).not.toHaveBeenCalled();
+  fireEvent.click(remove);
+  await waitFor(() => expect(updateBook).toHaveBeenCalledExactlyOnceWith(7, { past_reads: [second] }));
+  await waitFor(() => expect(onReread).toHaveBeenCalledWith(updated));
+});
+
+test('a failed history removal shows its error and keeps the entry', async () => {
+  updateBook.mockRejectedValue(new Error('Server unreachable'));
+  confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<BookDetailSheet book={finished({ past_reads: [{ date_started: null, date_finished: '2025-01-10', rating: 4 }] })} {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Remove read from January 10, 2025' }));
+  await screen.findByText('Server unreachable');
+  expect(screen.getByRole('button', { name: 'Remove read from January 10, 2025' })).toBeTruthy();
 });

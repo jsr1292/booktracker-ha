@@ -108,3 +108,34 @@ test('ISBN lookup pre-fills series only when the user has not typed one', async 
   await waitFor(() => expect((screen.getByLabelText('ISBN') as HTMLInputElement).value).toBe('9780306406157'));
   expect((screen.getByLabelText('Series name') as HTMLInputElement).value).toBe('My own');
 });
+
+
+test.each(['fantasy, sci-fi, classics, favourites', 'fantasy, sci-fi, classics, favourites, adventure'])('pasting a comma-separated tag list preserves every tag: %s', async pasted => {
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(<BookForm initialData={initialData} onSave={onSave} onCancel={vi.fn()} />);
+  openMore();
+  // jsdom does not enforce maxLength on paste, so also check the browser constraint.
+  expect(tagInput().hasAttribute('maxlength')).toBe(false);
+  await user.click(tagInput());
+  await user.paste(pasted);
+  await user.keyboard('{Enter}');
+  submit();
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ tags: pasted.split(', ') })));
+});
+
+
+test.each(['reading', 'finished'] as const)('new %s books default to the local calendar day in Madrid', async status => {
+  vi.stubEnv('TZ', 'Europe/Madrid');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-13T23:30:00Z'));
+  try {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<BookForm initialData={{ ...initialData, status }} onSave={onSave} onCancel={vi.fn()} />);
+    submit();
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining(
+      status === 'reading' ? { date_started: '2026-12-14' } : { date_finished: '2026-12-14' }
+    )));
+  } finally { vi.useRealTimers(); vi.unstubAllEnvs(); }
+});

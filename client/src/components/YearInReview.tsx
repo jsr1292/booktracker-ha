@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Book } from '../types';
 import { readsOf } from '../lib/bookFields';
 
@@ -148,6 +148,12 @@ interface Props {
 }
 
 export default function YearInReview({ books, initialYear, onClose }: Props) {
+  const backButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    backButton.current?.focus();
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, []);
   const years = useMemo(() => yearsWithReads(books), [books]);
   const [picked, setPicked] = useState<number | null>(initialYear ?? null);
   const year = picked ?? years[0] ?? initialYear ?? new Date().getFullYear();
@@ -157,7 +163,7 @@ export default function YearInReview({ books, initialYear, onClose }: Props) {
   let n = 0;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${year} in books`} style={{ position: 'fixed', inset: 0, zIndex: 300, overflowY: 'auto', background: 'var(--bg)', fontFamily: 'var(--font-ui)', color: 'var(--text)' }}>
+    <div role="dialog" aria-modal="true" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); } }} aria-label={`${year} in books`} style={{ position: 'fixed', inset: 0, zIndex: 300, overflowY: 'auto', background: 'var(--bg)', fontFamily: 'var(--font-ui)', color: 'var(--text)' }}>
       <style>{`
         .yir-in { animation: yir-rise 0.6s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
         @keyframes yir-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -166,7 +172,7 @@ export default function YearInReview({ books, initialYear, onClose }: Props) {
       <div aria-hidden="true" style={{ position: 'fixed', inset: 0, background: 'var(--ambient)', pointerEvents: 'none' }} />
       <div style={{ position: 'relative', maxWidth: 760, margin: '0 auto', padding: 'max(env(safe-area-inset-top, 0px), 12px) 16px calc(var(--above-nav) + 72px)', display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <button type="button" className="btn-ghost" onClick={onClose} style={{ minHeight: 44, minWidth: 44 }}>← Back</button>
+          <button ref={backButton} type="button" className="btn-ghost" onClick={onClose} style={{ minHeight: 44, minWidth: 44 }}>← Back</button>
           {pickerYears.length > 1 && (
             <div className="segmented" role="group" aria-label="Year" style={{ overflowX: 'auto', maxWidth: '70%' }}>
               {pickerYears.map(y => (

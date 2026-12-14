@@ -3,7 +3,7 @@ import type { Book } from '../types';
 import { fetchAuthorWorks, fetchWorkRatings, getCoverUrl, resolveAuthorKey, type OLWork } from '../lib/openLibrary';
 import { haptics } from '../lib/haptics';
 import { readsOf } from '../lib/bookFields';
-import { startReread } from '../lib/db';
+import { startReread, updateBook } from '../lib/db';
 
 interface Props {
   book: Book;
@@ -14,7 +14,7 @@ interface Props {
   onAddBook?: (data: Partial<Book>) => void;
   onSaveProgress?: (page: number) => Promise<Book>;
   onMarkFinished?: () => Promise<Book>;
-  /** Called after "Read again" succeeded, with the updated book, so the caller can refresh. */
+  /** Called after a reading-history change, with the updated book, so the caller can refresh. */
   onReread?: (book: Book) => void | Promise<void>;
   onOpenSeries?: (series: string) => void;
   onOpenTag?: (tag: string) => void;
@@ -79,6 +79,21 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
       await onReread?.(updated);
     } catch (error) {
       setRereadError(error instanceof Error ? error.message : 'Could not start a re-read');
+    } finally {
+      setRereading(false);
+    }
+  };
+
+  const handleRemoveRead = async (index: number) => {
+    if (book.id == null || rereading) return;
+    if (!window.confirm('Remove this read from reading history?')) return;
+    setRereading(true);
+    setRereadError(null);
+    try {
+      const updated = await updateBook(book.id, { past_reads: pastReads.filter((_, i) => i !== index) });
+      await onReread?.(updated);
+    } catch (error) {
+      setRereadError(error instanceof Error ? error.message : 'Could not remove read');
     } finally {
       setRereading(false);
     }
@@ -221,9 +236,13 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
           </div>
           <ul className="glass-panel" style={{ listStyle: 'none', padding: '4px 12px' }}>
             {pastReads.map((r, i) => (
-              <li key={`${r.date_finished}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 0', fontSize: 12, color: 'var(--text2)', borderTop: i ? '1px solid var(--glass-stroke)' : 'none' }}>
+              <li key={`${r.date_finished}-${i}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '2px 0', fontSize: 12, color: 'var(--text2)', borderTop: i ? '1px solid var(--glass-stroke)' : 'none' }}>
                 <span>{r.date_started ? `${formatDate(r.date_started)} – ` : 'Finished '}{formatDate(r.date_finished)}</span>
                 <span style={{ color: 'var(--gold)', flexShrink: 0 }} aria-label={r.rating ? `${r.rating} out of 5` : undefined}>{r.rating ? '★'.repeat(r.rating) : '—'}</span>
+                <button type="button" className="btn-ghost" disabled={rereading}
+                  aria-label={`Remove read from ${r.date_started ? `${formatDate(r.date_started)} – ` : ''}${formatDate(r.date_finished)}`}
+                  onClick={() => void handleRemoveRead(i)}
+                  style={{ minWidth: 44, minHeight: 44, flexShrink: 0, fontSize: 18 }}>×</button>
               </li>
             ))}
           </ul>

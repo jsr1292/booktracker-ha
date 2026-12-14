@@ -29,9 +29,16 @@ function cleanTags(value: unknown): string[] {
   return [...new Set(value.map(tag => sanitize(tag).toLowerCase().slice(0, 40)).filter(Boolean))].slice(0, 20);
 }
 
+class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
 function cleanPastReads(value: unknown): { date_started: string | null; date_finished: string; rating: number | null }[] {
   if (!Array.isArray(value)) return [];
-  if (value.length > 100) throw new RangeError('past_reads cannot exceed 100 reads');
+  if (value.length > 100) throw new ValidationError('past_reads cannot exceed 100 reads');
   return value.flatMap(entry => {
     if (!entry || typeof entry !== 'object') return [];
     const date_finished = safeDate(entry.date_finished);
@@ -67,7 +74,7 @@ function safeCoverUrl(url: unknown): string | null {
 // Log the real error server-side, return a generic message to the client so
 // internal details (schema, file paths, stack) are never leaked.
 function sendServerError(res: Response, err: unknown): void {
-  if (err instanceof RangeError) { res.status(400).json({ error: err.message }); return; }
+  if (err instanceof ValidationError) { res.status(400).json({ error: err.message }); return; }
   console.error('[server error]', err instanceof Error ? err.stack || err.message : err);
   res.status(500).json({ error: 'Internal server error' });
 }

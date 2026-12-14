@@ -87,7 +87,7 @@ export default function Dashboard({ stats, books, onAddBook, onBookClick, onNavi
       </div>
 
       {onOpenYearReview && reviewYear !== null && (
-        <button type="button" className="glass-card" onClick={() => onOpenYearReview(reviewYear)} style={{ minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', color: 'var(--gold)', fontFamily: 'var(--font-ui)', fontSize: 15, fontWeight: 600, textAlign: 'left' }}>
+        <button type="button" className="glass-card" onClick={event => { event.currentTarget.focus(); onOpenYearReview(reviewYear); }} style={{ minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', color: 'var(--gold)', fontFamily: 'var(--font-ui)', fontSize: 15, fontWeight: 600, textAlign: 'left' }}>
           <span>Your {reviewYear} in books</span>
           <span aria-hidden="true">→</span>
         </button>

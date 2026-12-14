@@ -5,6 +5,7 @@ import { fetchWorkDetails } from '../lib/openLibrary';
 import type { BookResult } from '../api/bookLookup';
 import { lookupISBN } from '../api/bookLookup';
 import { cleanFormat, cleanSeriesIndex, cleanTags } from '../lib/bookFields';
+import { localDateISO } from '../lib/utils';
 
 const LANGUAGES = [
   'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese',
@@ -97,7 +98,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
   const [status, setStatus] = useState<'reading' | 'finished' | 'abandoned' | 'planned'>(
     book?.status ?? initialData?.status ?? 'reading'
   );
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateISO();
   const [dateFinished, setDateFinished] = useState(
     book?.date_finished ?? initialData?.date_finished ?? today
   );
@@ -131,6 +132,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
   const [tagDraft, setTagDraft] = useState('');
   // Lookups only pre-fill series when the user hasn't typed one.
   const seriesEdited = useRef(false);
+  const seriesAutoFilled = useRef(!!initialData?.series || initialData?.series_index != null);
   const [showMore, setShowMore] = useState(!!(book?.notes || book?.description || book?.language || book?.series || book?.tags?.length));
 
   // When switching to 'reading', auto-fill dateStarted if empty
@@ -148,20 +150,23 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
   const genreEdited = useRef(false);
 
   const fillSeries = (name?: string | null, index?: number | null) => {
-    if (!name || seriesEdited.current) return;
-    setSeries(prev => prev.trim() ? prev : name);
-    setSeriesIndex(prev => prev.trim() || index == null ? prev : String(index));
+    if (book || seriesEdited.current) return;
+    if (!seriesAutoFilled.current && (series.trim() || seriesIndex.trim())) return;
+    seriesAutoFilled.current = true;
+    setSeries(name ?? '');
+    setSeriesIndex(name && index != null ? String(index) : '');
   };
 
   useEffect(() => {
     const key = book?.openlibrary_key ?? initialData?.openlibrary_key;
     if (!key || (book?.genre ?? initialData?.genre) && (book?.description ?? initialData?.description) && (book?.series ?? initialData?.series)) return;
     let active = true;
+    const seq = selectionSeq.current;
     fetchWorkDetails(key).then(details => {
-      if (!active) return;
+      if (!active || seq !== selectionSeq.current) return;
       if (!(book?.genre ?? initialData?.genre) && !genreEdited.current) setGenre(details.genre ?? '');
       if (!(book?.description ?? initialData?.description)) setDescription(details.description ?? '');
-      fillSeries(details.series, details.seriesIndex);
+      if (!initialData?.series) fillSeries(details.series, details.seriesIndex);
     }).catch(() => {});
     return () => { active = false; };
   }, [book?.openlibrary_key, initialData?.openlibrary_key]);
@@ -180,12 +185,13 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
     setIsbn('');
     setAutoFilled(true);
     setErrors(p => ({ ...p, title: '' }));
+    fillSeries(result.series, result.seriesIndex);
     if (result.key) {
       fetchWorkDetails(result.key).then(details => {
         if (seq !== selectionSeq.current) return;
         if (!genreEdited.current) setGenre(details.genre ?? '');
         setDescription(details.description ?? '');
-        fillSeries(details.series, details.seriesIndex);
+        if (details.series) fillSeries(details.series, details.seriesIndex);
       });
     }
   };
@@ -500,7 +506,6 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
             <input
               id="tag-input"
               value={tagDraft}
-              maxLength={40}
               disabled={tags.length >= MAX_TAGS}
               onChange={e => {
                 const v = e.target.value;

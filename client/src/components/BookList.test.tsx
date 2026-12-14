@@ -76,7 +76,8 @@ test('tag filter narrows to books with that tag, and re-reads show a count', () 
     { ...book(1, 'finished'), tags: ['cozy'], past_reads: [{ date_started: null, date_finished: '2024-01-01', rating: null }] },
     { ...book(2, 'finished'), tags: ['grim'] },
   ]);
-  expect(screen.getByLabelText('Re-read 1 time')).toBeTruthy();
+  expect(screen.getByText('re-read 1 times').className).toBe('sr-only');
+  expect(screen.getByText('↻ 1').getAttribute('aria-hidden')).toBe('true');
   fireEvent.change(screen.getByLabelText('Tag'), { target: { value: 'cozy' } });
   expect(screen.getByText('Book 1')).toBeTruthy();
   expect(screen.queryByText('Book 2')).toBeNull();
