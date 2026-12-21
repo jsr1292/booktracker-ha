@@ -91,7 +91,8 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  // Off until the server says otherwise: avoids flashing a Register tab that then disappears.
+  const [registrationEnabled, setRegistrationEnabled] = useState(false);
   const [hasPreviousLogin, setHasPreviousLogin] = useState(false);
 
   useEffect(() => {
@@ -99,8 +100,8 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
     const apiBase = localStorage.getItem('apiBase') || '';
     fetch(`${apiBase}/api/auth/config`)
       .then(r => r.json())
-      .then(data => setRegistrationEnabled(data.registrationEnabled !== false))
-      .catch(() => {}); // If fetch fails, assume registration enabled (dev mode)
+      .then(data => setRegistrationEnabled(data.registrationEnabled === true))
+      .catch(() => {}); // Unreachable server: registering would fail anyway, so keep it hidden
     
     // Check if user has previously logged in (has a token)
     const token = localStorage.getItem('token');
@@ -175,25 +176,27 @@ export default function AuthScreen({ onAuthenticated, onOfflineMode }: Props) {
         borderRadius: 'var(--r-xl)',
         padding: '28px 24px',
         boxShadow: 'var(--glass-highlight), var(--glass-shadow)' }}>
-        {/* Toggle */}
-        <div className="segmented" style={{ marginBottom: 24 }}>
-          <button
-            onClick={() => { setMode('login'); setError(null); setConfirmPassword(''); }}
-            className={`segmented-item${mode === 'login' ? ' active' : ''}`}
-            style={{ flex: 1, minHeight: 44 }}
-          >
-            Sign In
-          </button>
-          {registrationEnabled && (
+        {/* Sign in / Register toggle: only when there is something to toggle */}
+        {registrationEnabled && (
+          <div className="segmented" style={{ marginBottom: 24 }}>
             <button
+              type="button"
+              onClick={() => { setMode('login'); setError(null); setConfirmPassword(''); }}
+              className={`segmented-item${mode === 'login' ? ' active' : ''}`}
+              style={{ flex: 1, minHeight: 44 }}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
               onClick={() => { setMode('register'); setError(null); }}
               className={`segmented-item${mode === 'register' ? ' active' : ''}`}
               style={{ flex: 1, minHeight: 44 }}
             >
               Register
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit}>
           {/* Username */}
