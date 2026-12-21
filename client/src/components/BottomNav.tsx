@@ -176,14 +176,28 @@ export default function BottomNav({ currentPage, onNavigate }: Props) {
       if (st.activeIdx >= 0) st.x = st.tx = st.centers[st.activeIdx];
       apply();
     };
+    const abandon = () => {
+      if (!st.gesturing) return;
+      const bar = barRef.current;
+      if (st.pid !== null && bar?.hasPointerCapture(st.pid)) bar.releasePointerCapture(st.pid);
+      st.pid = null;
+      st.gesturing = false;
+      measure();
+      goTo(st.activeIdx);
+    };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') abandon(); };
     window.addEventListener('resize', onResize);
+    window.addEventListener('blur', abandon);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('blur', abandon);
+      document.removeEventListener('visibilitychange', onVisibility);
       cancelAnimationFrame(st.raf);
       st.raf = 0;
       clearTimeout(st.suppressTimer);
     };
-  }, [measure, apply, setShownBoth]);
+  }, [measure, apply, setShownBoth, goTo]);
 
   // Page changed by other means ("See all" links, etc.): the lens follows
   useEffect(() => {
@@ -243,6 +257,7 @@ export default function BottomNav({ currentPage, onNavigate }: Props) {
     const st = s.current;
     if (e.pointerId !== st.pid) return;
     const bar = barRef.current;
+    measure();
     const fx = localX(e);
     const off = Math.abs(e.clientY - st.startY) > CANCEL_Y;
     st.pid = null;
@@ -276,11 +291,6 @@ export default function BottomNav({ currentPage, onNavigate }: Props) {
     }
   };
 
-  const onClickCapture = (e: React.MouseEvent) => {
-    // the gesture already navigated; keyboard activation (detail 0, no pointer) is left alone
-    if (s.current.suppressClick && e.detail !== 0) { e.preventDefault(); e.stopPropagation(); }
-  };
-
   return (
     <nav
       className="bottom-nav"
@@ -291,7 +301,6 @@ export default function BottomNav({ currentPage, onNavigate }: Props) {
       onPointerUp={(e) => finish(e, false)}
       onPointerCancel={(e) => finish(e, true)}
       onLostPointerCapture={(e) => finish(e, true)}
-      onClickCapture={onClickCapture}
     >
       <div className={`nav-lens${shown ? ' shown' : ''}${fade ? ' fade' : ''}`} ref={lensRef} aria-hidden="true">
         <span className="nav-lens-bubble" />
@@ -303,7 +312,12 @@ export default function BottomNav({ currentPage, onNavigate }: Props) {
             key={id}
             ref={(el) => { tabEls.current[i] = el; }}
             draggable={false}
-            onClick={() => onNavigate(id)}
+            onClick={(e) => {
+              // The gesture already navigated on pointerup. Keyboard activation (detail 0) is left alone.
+              // The click still bubbles, so document listeners (e.g. the tools menu closer) see the tap.
+              if (s.current.suppressClick && e.detail !== 0) return;
+              if (id !== currentPage) onNavigate(id);
+            }}
             className={`nav-tab${!ready && active ? ' active fallback' : ''}${ready && shown && hot === i ? ' hot' : ''}`}
             aria-label={label}
             aria-current={active ? 'page' : undefined}
