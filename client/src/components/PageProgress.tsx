@@ -107,7 +107,11 @@ function Progress({ book, onSave, onFinish, finishAnytime }: Props) {
         if (gesture.active) void save(shown.current === 0 ? null : shown.current, gesture.page);
       }}
       onPointerCancel={() => { if (drag.current) show(drag.current.page); drag.current = null; }}
-      onLostPointerCapture={() => { if (drag.current) show(drag.current.page); drag.current = null; }}>
+      onLostPointerCapture={event => {
+        // A touch starts out owned by the thumb or track under it. Those losing it to the slider is no cancel.
+        if (event.target !== event.currentTarget) return;
+        if (drag.current) show(drag.current.page); drag.current = null;
+      }}>
       <div ref={track} className="page-progress__track">
         <span className="page-progress__fill" style={{ width: `${Math.min(100, Math.max(0, (page ?? 0) / max * 100))}%` }}/>
         <span className="page-progress__thumb" style={{ left: `${Math.min(100, Math.max(0, (page ?? 0) / max * 100))}%` }}/>

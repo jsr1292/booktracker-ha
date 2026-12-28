@@ -92,3 +92,19 @@ test('leaving the screen right after a key press still saves', () => {
   unmount();
   expect(onSave).toHaveBeenCalledExactlyOnceWith(11);
 });
+test('a finger that lands on the thumb keeps dragging when the slider takes the pointer over', async () => {
+  const save = vi.fn().mockResolvedValue(undefined); render(<PageProgress book={book} onSave={save}/>);
+  const slider = screen.getByRole('slider'), thumb = slider.querySelector('.page-progress__thumb')!;
+  fireEvent.pointerDown(thumb, { clientX: 70, clientY: 10, button: 0 });
+  fireEvent.pointerMove(thumb, { clientX: 80, clientY: 10 });
+  // The browser gives a touch to the element under it, and reports the loss there when the slider captures it.
+  fireEvent(thumb, new MouseEvent('lostpointercapture', { bubbles: true }));
+  fireEvent.pointerMove(slider, { clientX: 90, clientY: 10 }); fireEvent.pointerUp(slider, { clientX: 90 }); await settle();
+  expect(save).toHaveBeenCalledExactlyOnceWith(165);
+});
+test('losing the pointer from the slider itself puts the page back', () => {
+  const save = vi.fn(); render(<PageProgress book={book} onSave={save}/>); const slider = screen.getByRole('slider');
+  fireEvent.pointerDown(slider, { clientX: 70, clientY: 10, button: 0 }); fireEvent.pointerMove(slider, { clientX: 90, clientY: 10 });
+  fireEvent(slider, new MouseEvent('lostpointercapture', { bubbles: true })); fireEvent.pointerUp(slider, { clientX: 90 });
+  expect(save).not.toHaveBeenCalled(); expect(slider.getAttribute('aria-valuenow')).toBe('148');
+});
