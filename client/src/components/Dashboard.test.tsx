@@ -111,6 +111,16 @@ test('other books in progress are rows that open the book, without null page mat
   expect(onBookClick).toHaveBeenCalledWith(counted);
 });
 
+test('a finished hero comes back to the top when the finish is undone', () => {
+  const a = book(1), b = book(2);
+  const { rerender } = render(<Dashboard {...props} books={[a, b]} />);
+  expect(hero()).toBe('Book 2');
+  rerender(<Dashboard {...props} books={[a, { ...b, status: 'finished' }]} />);
+  expect(hero()).toBe('Book 1');
+  rerender(<Dashboard {...props} books={[a, { ...b }]} />);
+  expect(hero()).toBe('Book 2');
+});
+
 test('a hero with no page count has no slider', () => {
   render(<Dashboard {...props} books={[book(1, { pages: null, current_page: null })]} />);
   expect(screen.queryByRole('slider')).toBeNull();

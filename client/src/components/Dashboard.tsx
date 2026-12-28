@@ -25,11 +25,15 @@ interface Props {
 const stamp = (value: string | undefined) => (value ?? '').replace(' ', 'T');
 
 /** The book in progress that changed last. It then stays until it leaves "reading", so a
-    background sync can't swap the page slider for another book's under the finger. */
+    background sync can't swap the page slider for another book's under the finger. If its
+    finish is undone, it gets its place back. */
 function useHero(reading: Book[]): Book | undefined {
   const kept = useRef<number | undefined>(undefined);
-  const hero = reading.find(book => book.id === kept.current)
+  const left = useRef<number | undefined>(undefined);
+  const hero = reading.find(book => book.id === left.current) ?? reading.find(book => book.id === kept.current)
     ?? reading.reduce<Book | undefined>((newest, book) => !newest || stamp(book.updated_at) > stamp(newest.updated_at) ? book : newest, undefined);
+  if (hero?.id === left.current) left.current = undefined;
+  else if (hero?.id !== kept.current) left.current = kept.current;
   kept.current = hero?.id;
   return hero;
 }
