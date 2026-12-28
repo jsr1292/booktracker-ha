@@ -1,153 +1,96 @@
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogFocus } from './PushScreen';
+import './BottomSheet.css';
 
-interface BottomSheetProps {
-  open: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-  maxHeight?: string;
-}
+interface Props { open: boolean; onClose: () => void; title?: string; children: ReactNode }
 
-export default function BottomSheet({ open, onClose, children, maxHeight = '85dvh' }: BottomSheetProps) {
-  const [translateY, setTranslateY] = useState('100%');
-  const [opacity, setOpacity] = useState(0);
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const startYRef = useRef<number | null>(null);
-  const startTranslateRef = useRef<number>(0);
-  const isDraggingRef = useRef(false);
-  const contentRef = useRef<HTMLDivElement>(null);
-
+function Sheet({ open, onClose, title, children, onExited }: Props & { onExited: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const latest = useRef({ onClose, onExited });
+  latest.current = { onClose, onExited };
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const drag = useRef<{ y: number; time: number; delta: number } | null>(null);
+  const moved = useRef(false);
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [entering, setEntering] = useState(true);
+  const [leaving, setLeaving] = useState(false);
+  const close = useCallback((notify = true) => {
+    if (timer.current) return;
+    setLeaving(true);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    timer.current = setTimeout(() => { if (notify) latest.current.onClose(); latest.current.onExited(); }, reduced ? 0 : 280);
+  }, []);
+  useDialogFocus(ref, close, 300);
   useEffect(() => {
-    if (open) {
-      // Animate in
-      requestAnimationFrame(() => {
-        setTranslateY('0%');
-        setOpacity(1);
-      });
-    } else {
-      setTranslateY('100%');
-      setOpacity(0);
-    }
-  }, [open]);
-
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    startYRef.current = e.touches[0].clientY;
-    const sheet = sheetRef.current;
-    if (sheet) {
-      startTranslateRef.current = sheet.getBoundingClientRect().top;
-    }
-    // Scrolled content keeps the gesture, so dragging down scrolls back up instead of closing.
-    isDraggingRef.current = (contentRef.current?.scrollTop ?? 0) <= 0;
-  }, []);
-
-  const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!isDraggingRef.current || startYRef.current === null) return;
-    const delta = e.touches[0].clientY - startYRef.current;
-    if (delta > 0) {
-      // Only allow dragging down
-      const newTranslate = Math.max(0, delta);
-      if (sheetRef.current) {
-        sheetRef.current.style.transform = `translateY(${newTranslate}px)`;
-        sheetRef.current.style.transition = 'none';
+    if (!open) close(false);
+    else { clearTimeout(timer.current); timer.current = undefined; setLeaving(false); setOffset(0); }
+  }, [open, close]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const start = (y: number) => { setEntering(false); moved.current = false; drag.current = { y, time: Date.now(), delta: 0 }; };
+  const move = (y: number) => {
+    if (!drag.current) return;
+    drag.current.delta = Math.max(0, y - drag.current.y);
+    if (drag.current.delta > 0) moved.current = true;
+    setDragging(true); setOffset(drag.current.delta);
+  };
+  const end = (cancel = false) => {
+    const gesture = drag.current;
+    drag.current = null; setDragging(false);
+    if (!cancel && gesture && (gesture.delta > 80 || gesture.delta / Math.max(1, Date.now() - gesture.time) > .5)) close();
+    else setOffset(0);
+  };
+  // Native non-passive touch handling lets content scroll up normally, while a downward
+  // gesture at its top belongs to the sheet instead of the browser's page scroll.
+  const touchHandlers = useRef({ start, move, end }); touchHandlers.current = { start, move, end };
+  useEffect(() => {
+    const node = content.current;
+    if (!node) return;
+    let y: number | null = null;
+    const begin = (e: TouchEvent) => { if (node.scrollTop <= 0 && e.touches.length === 1) y = e.touches[0].clientY; };
+    const update = (e: TouchEvent) => {
+      if (y === null) return;
+      const next = e.touches[0].clientY;
+      if (next < y && !drag.current) { y = null; return; }
+      if (next > y || drag.current) {
+        if (!drag.current) touchHandlers.current.start(y);
+        e.preventDefault(); touchHandlers.current.move(next);
       }
-    }
+    };
+    const finish = () => { if (y !== null) touchHandlers.current.end(); y = null; };
+    const cancel = () => { touchHandlers.current.end(true); y = null; };
+    node.addEventListener('touchstart', begin, { passive: true }); node.addEventListener('touchmove', update, { passive: false });
+    node.addEventListener('touchend', finish); node.addEventListener('touchcancel', cancel);
+    return () => { node.removeEventListener('touchstart', begin); node.removeEventListener('touchmove', update); node.removeEventListener('touchend', finish); node.removeEventListener('touchcancel', cancel); };
   }, []);
-
-  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
-    if (!isDraggingRef.current) return;
-    isDraggingRef.current = false;
-
-    const sheet = sheetRef.current;
-    if (!sheet) return;
-
-    const currentTop = sheet.getBoundingClientRect().top;
-    const delta = currentTop - startTranslateRef.current;
-
-    if (delta > 80) {
-      // Close
-      triggerHaptic();
-      onClose();
-    } else {
-      // Snap back
-      sheet.style.transform = 'translateY(0)';
-      sheet.style.transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)';
-    }
-    startYRef.current = null;
-  }, [onClose]);
-
-  if (!open) return null;
-
-  return (
-    <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.42)',
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
-          zIndex: 200,
-          opacity,
-          transition: 'opacity 0.3s ease' }}
-      />
-
-      {/* Sheet */}
-      <div
-        ref={sheetRef}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          maxHeight,
-          background: 'var(--glass-menu)',
-          backdropFilter: 'blur(var(--blur-3)) saturate(180%)',
-          WebkitBackdropFilter: 'blur(var(--blur-3)) saturate(180%)',
-          borderTop: '1px solid var(--glass-stroke)',
-          borderRadius: 'var(--r-xl) var(--r-xl) 0 0',
-          zIndex: 201,
-          transform: translateY,
-          transition: open
-            ? 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)'
-            : 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: 'var(--glass-highlight), 0 -10px 40px rgba(0,0,0,0.35)' }}
-      >
-        {/* Drag handle */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'center',
-          padding: '10px 0 0',
-          flexShrink: 0 }}>
-          <div style={{
-            width: 40,
-            height: 5,
-            background: 'var(--fill-2)',
-            borderRadius: 'var(--r-pill)' }} />
-        </div>
-
-        {/* Content */}
-        <div ref={contentRef} style={{
-          overflowY: 'auto',
-          overscrollBehavior: 'contain',
-          flex: 1,
-          padding: '8px 0 env(safe-area-inset-bottom, 0px)' }}>
-          {children}
-        </div>
-      </div>
-    </>
-  );
+  const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const handle = !!target.closest('.bottom-sheet__handle');
+    if (event.button !== 0 || (!handle && ((content.current?.scrollTop ?? 0) > 0 || event.pointerType === 'touch' || target.closest('button, input, textarea, select, a')))) return;
+    start(event.clientY);
+  };
+  return createPortal(<div className={`bottom-sheet-layer${leaving ? ' is-leaving' : ''}`}>
+    <button className="bottom-sheet__backdrop" aria-label="Close sheet" tabIndex={-1} onClick={() => close()} />
+    <div ref={ref} className={`bottom-sheet${dragging ? ' is-dragging' : ''}${entering ? ' is-entering' : ''}`} onAnimationEnd={event => { if (event.target === event.currentTarget) setEntering(false); }} role="dialog" aria-modal="true" aria-label={title ?? 'Options'} tabIndex={-1}
+      style={{ '--sheet-offset': `${offset}px` } as React.CSSProperties}
+      onPointerDown={pointerDown} onPointerMove={event => {
+        if (!drag.current) return;
+        if (event.clientY > drag.current.y || drag.current.delta > 0) {
+          try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* Pointer may already be cancelled. */ }
+          move(event.clientY);
+        }
+      }} onPointerUp={() => end()} onPointerCancel={() => end(true)}>
+      <button type="button" className="bottom-sheet__handle" aria-label="Drag to close" onClick={() => { if (!moved.current) close(); moved.current = false; }}><span /></button>
+      {title && <h2 className="bottom-sheet__title">{title}</h2>}
+      <div ref={content} className="bottom-sheet__content">{children}</div>
+    </div>
+  </div>, document.body);
 }
 
-function triggerHaptic() {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate(10);
-    }
-  } catch {}
+export default function BottomSheet(props: Props): JSX.Element | null {
+  const [present, setPresent] = useState(props.open);
+  useEffect(() => { if (props.open) setPresent(true); }, [props.open]);
+  return present ? <Sheet {...props} onExited={() => setPresent(false)} /> : null;
 }

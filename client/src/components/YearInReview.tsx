@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Book } from '../types';
 import { readsOf } from '../lib/bookFields';
+import Cover from './Cover';
 
 type Format = 'paper' | 'ebook' | 'audio';
 
@@ -104,20 +105,6 @@ const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const FORMAT_LABEL: Record<Format, string> = { paper: 'Paper', ebook: 'E-book', audio: 'Audio' };
 
-function Cover({ book, size = 56 }: { book: Book; size?: number }) {
-  const [failed, setFailed] = useState(false);
-  const h = Math.round(size * 1.5);
-  const box = { width: size, height: h, borderRadius: 'var(--r-xs)', flexShrink: 0 } as const;
-  if (book.cover_url && !failed) {
-    return <img src={book.cover_url} alt="" loading="lazy" onError={() => setFailed(true)} style={{ ...box, objectFit: 'cover', background: 'var(--fill-1)' }} />;
-  }
-  return (
-    <div aria-hidden="true" style={{ ...box, background: 'var(--fill-2)', border: '1px solid var(--glass-stroke)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4, boxSizing: 'border-box', overflow: 'hidden', fontSize: 10, lineHeight: 1.2, textAlign: 'center', color: 'var(--text2)', fontFamily: 'var(--font-display)' }}>
-      {book.title}
-    </div>
-  );
-}
-
 function Stat({ label, value, sub, index }: { label: string; value: string; sub?: string; index: number }) {
   return (
     <div className="glass-card yir-in" style={{ ['--i' as string]: index, minWidth: 0 }}>
@@ -131,7 +118,7 @@ function Stat({ label, value, sub, index }: { label: string; value: string; sub?
 function Highlight({ label, r }: { label: string; r: YearRead }) {
   return (
     <div className="glass-card" style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
-      <Cover book={r.book} size={36} />
+      <Cover book={r.book} className="yir-cover--highlight" />
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 12, color: 'var(--text3)' }}>{label}</div>
         <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', overflowWrap: 'anywhere' }}>{r.book.title}</div>
@@ -221,7 +208,7 @@ export default function YearInReview({ books, initialYear, onClose }: Props) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {review.topRated.map((r, i) => (
                     <div key={`${r.book.id}-${r.date_finished}-${i}`} className="glass-card" style={{ display: 'flex', gap: 14, alignItems: 'center', minWidth: 0 }}>
-                      <Cover book={r.book} size={40} />
+                      <Cover book={r.book} className="yir-cover--rated" />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{r.book.title}</div>
                         {r.book.author && <div style={{ fontSize: 13, color: 'var(--text2)', overflowWrap: 'anywhere' }}>{r.book.author}</div>}
@@ -266,7 +253,7 @@ export default function YearInReview({ books, initialYear, onClose }: Props) {
             <section className="yir-in" style={{ ['--i' as string]: n++ }}>
               <div className="section-title">Everything you read</div>
               <div data-testid="yir-mosaic" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {review.reads.map((r, i) => <Cover key={`${r.book.id}-${r.date_finished}-${i}`} book={r.book} size={56} />)}
+                {review.reads.map((r, i) => <Cover key={`${r.book.id}-${r.date_finished}-${i}`} book={r.book} className="yir-cover--mosaic" />)}
               </div>
             </section>
           </>

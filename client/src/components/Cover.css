@@ -1,0 +1,17 @@
+.book-cover { width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 5px; background: var(--cover-colour); min-width: 0; container-type: inline-size; }
+.book-cover--0 { --cover-colour: #343c48; }
+.book-cover--1 { --cover-colour: #443944; }
+.book-cover--2 { --cover-colour: #34443f; }
+.book-cover--3 { --cover-colour: #4a3e34; }
+.book-cover--4 { --cover-colour: #3e3a50; }
+.book-cover--5 { --cover-colour: #41433a; }
+.book-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.book-cover__fallback { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 10%; overflow: hidden; color: #f3f2ef; }
+.book-cover__title { font-size: clamp(11px, 13cqi, 22px); font-weight: 600; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; }
+.book-cover__author { font-size: clamp(11px, 9cqi, 15px); line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; }
+/* Too small for readable text: colour only. */
+@container (max-width: 79px) { .book-cover__title, .book-cover__author { display: none; } }
+.yir-cover--highlight { width: 36px; flex-shrink: 0; }
+.yir-cover--rated { width: 40px; flex-shrink: 0; }
+
+.yir-cover--mosaic { width: 56px; flex-shrink: 0; }

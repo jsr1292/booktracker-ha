@@ -1,0 +1,9 @@
+.push-screen { position: fixed; inset: 0; z-index: 210; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); color: var(--text); animation: push-enter 350ms var(--ease-out) both; outline: none; }
+.push-screen.is-leaving { animation: push-exit 280ms var(--ease-out) both; pointer-events: none; }
+.push-screen__bar { position: sticky; top: 0; z-index: 1; height: 52px; padding: env(safe-area-inset-top, 0px) 20px 0; box-sizing: content-box; display: flex; align-items: center; justify-content: space-between; background: var(--bg); }
+.push-screen__actions { display: flex; align-items: center; gap: 8px; }
+.push-screen__body { max-width: 760px; margin: auto; padding: 12px 20px max(24px, env(safe-area-inset-bottom, 0px)); font-size: 15px; }
+.push-screen__body > h1 { font-size: 33px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+@keyframes push-enter { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes push-exit { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .push-screen, .push-screen.is-leaving { animation: none; } }
