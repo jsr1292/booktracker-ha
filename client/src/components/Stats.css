@@ -1,0 +1,32 @@
+.st-screen h2 { font-size: 20px; font-weight: 700; letter-spacing: -.014em; }
+.st-empty { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; color: var(--text2); }
+.st-note { margin: 0 0 12px; font-size: 13px; color: var(--text2); }
+
+.st-numbers { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.st-numbers button { display: flex; flex-direction: column; align-items: flex-start; min-width: 64px; min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.st-numbers__value { font-size: 27px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.st-numbers__label { font-size: 13.5px; color: var(--text2); }
+
+.st-months { margin-top: 24px; }
+.st-readout { margin: 2px 0 10px; font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.st-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.st-bars__month { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 0 3px; border: 0; background: none; color: var(--text3); font: inherit; }
+button.st-bars__month { cursor: pointer; }
+.st-bars__area { display: flex; align-items: flex-end; width: 100%; height: 86px; border-bottom: 1px solid var(--line); }
+.st-bars__bar { width: 100%; min-height: 3px; border-radius: 3px 3px 0 0; background: var(--gold); }
+.st-bars__letter { font-size: 11px; line-height: 1.2; }
+.st-bars__month.is-picked .st-bars__letter { color: var(--text); font-weight: 700; }
+
+.st-rows { margin-top: 14px; }
+.st-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.st-row:last-child { border-bottom: 1px solid var(--line); }
+.st-row__label { flex: 1; min-width: 0; }
+.st-row__value { font-size: 14px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.st-row svg { flex-shrink: 0; color: var(--text3); }
+
+.st-finished { margin-top: 24px; }
+.st-finished__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.st-finished__head button { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--text2); font: inherit; font-size: 14px; text-align: right; cursor: pointer; }
+
+/* The add/edit form opens below full-screen pages (z-index 200 under 210). While it is up, step aside. */
+body:has(.book-form-overlay) .push-screen:has(.st-push) { visibility: hidden; }

@@ -1,0 +1,21 @@
+.st-awards ul { list-style: none; }
+.st-awards h2 { margin: 24px 0 8px; font-size: 20px; font-weight: 700; letter-spacing: -.014em; }
+.st-awards__count { margin-top: 2px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.st-award { display: flex; align-items: flex-start; gap: 14px; padding: 10px 0; }
+.st-award__icon { width: 32px; flex-shrink: 0; font-size: 22px; line-height: 1.3; text-align: center; }
+.st-award.is-locked .st-award__icon { opacity: .45; }
+.st-award__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.st-award__name { font-weight: 600; }
+.st-award__meta { font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.st-award__progress { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.st-award__track { flex: 1; height: 4px; overflow: hidden; border-radius: 99px; background: var(--fill-2); }
+.st-award__track span { display: block; height: 100%; border-radius: inherit; background: var(--gold); }
+.st-award__done { flex-shrink: 0; color: var(--text2); }
+.st-awards__category { border-top: 1px solid var(--line); }
+.st-awards__category:last-child { border-bottom: 1px solid var(--line); }
+.st-awards__toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.st-awards__label { flex: 1; }
+.st-awards__value { font-size: 14px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.st-awards__toggle svg { flex-shrink: 0; color: var(--text3); }
+.st-awards__toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.st-awards__category > ul { padding-bottom: 6px; }

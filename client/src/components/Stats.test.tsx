@@ -1,27 +1,113 @@
-import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-vi.mock('./AnimatedCounter', () => ({ default: ({ value }: { value: number }) => <span>{value}</span> }));
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Stats from './Stats';
 import type { Book } from '../types';
 
-afterEach(cleanup);
-const book = { id: 1, title: 'A', author: 'B', status: 'planned', created_at: '', updated_at: '' } as Book;
-const stats = { total_pages: 0, total_finished: 0, achievements: [], reading_streak: 0, books_per_month: [], genre_distribution: [] } as any;
-const props = { stats, books: [book], readingGoal: 12, onBookClick: vi.fn(), onOpenYearReview: vi.fn(), onOpenAccount: vi.fn(), onAddBook: vi.fn() };
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-15T12:00:00')); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-test('View charts opens Analytics', async () => {
+const make = (over: Partial<Book>) => ({ id: 1, title: 'A', author: 'B', status: 'finished', created_at: '', updated_at: '', ...over }) as Book;
+const award = (name: string, progress: number, target: number, unlocked = false, category = '📚 Books') =>
+  ({ id: name, name, description: `${name} description`, category, progress, target, unlocked, unlocked_at: null, unit: 'books' });
+const stats = {
+  total_pages: 0, total_finished: 0, current_streak: 3, reading_streak: 3, books_per_month: [], genre_distribution: [{ genre: 'Fantasy', count: 2 }],
+  achievements: [award('Done', 1, 1, true), award('Far', 1, 10), award('Near', 9, 10), award('Middle', 1, 2), award('Pager', 0, 5, false, '📄 Pages')],
+} as any;
+const reread = make({ id: 1, title: 'Twice', date_finished: '2026-03-20', date_started: '2026-03-11', pages: 200, rating: 5,
+  past_reads: [{ date_started: null, date_finished: '2026-01-05', rating: 4 }] });
+const noPages = make({ id: 2, title: 'No pages', date_finished: '2026-03-02', rating: null });
+const props = { stats, books: [reread, noPages], readingGoal: 12, onBookClick: vi.fn(), onOpenYearReview: vi.fn(), onOpenAccount: vi.fn(), onAddBook: vi.fn() };
+
+test('the title and numbers are for this year, counting a re-read in the month it was finished', () => {
   render(<Stats {...props} />);
-  const button = screen.getByRole('button', { name: 'View charts →' });
-  expect(button.getAttribute('style')).toContain('min-height: 44px');
-  fireEvent.click(button);
-  expect(await screen.findByText('Analytics')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: '2026' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^3\s*of 12 books$/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^400\s*pages$/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^4\.5\s*avg rating$/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'January, 200 pages' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'March, 200 pages' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'February, 0 pages' })).toBeTruthy();
 });
 
-test('the charts dialog renders at page level, so a transformed page container cannot trap it', async () => {
+test('a bar shows its value when tapped or focused, and months still to come have none', () => {
   const { container } = render(<Stats {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'View charts →' }));
-  await waitFor(() => expect(document.querySelector('.modal-box')).toBeTruthy());
-  expect(container.querySelector('.modal-box')).toBeNull();
+  const readout = () => container.querySelector('.st-readout')!.textContent;
+  fireEvent.click(screen.getByRole('button', { name: 'February, 0 pages' }));
+  expect(readout()).toBe('February, 0 pages');
+  fireEvent.focus(screen.getByRole('button', { name: 'March, 200 pages' }));
+  expect(readout()).toBe('March, 200 pages');
+  expect(screen.queryByRole('button', { name: /^November/ })).toBeNull();
+});
+
+test('without reads this year the latest year that has some is shown', () => {
+  render(<Stats {...props} books={[make({ date_finished: '2024-05-01', pages: 120 })]} />);
+  expect(screen.getByRole('heading', { level: 1, name: '2024' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^1\s*of 12 books$/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'December, 0 pages' })).toBeTruthy();
+});
+
+test('books but nothing finished shows this year and where finished books will appear', () => {
+  render(<Stats {...props} books={[make({ status: 'planned' })]} />);
+  expect(screen.getByRole('heading', { level: 1, name: '2026' })).toBeTruthy();
+  expect(screen.getByText('Books you finish show up here.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Year in review' })).toBeNull();
+});
+
+test.each([
+  [/of 12 books/, 'Finished books'], [/^400\s*pages$/, 'Pages'], [/avg rating/, 'Ratings'], [/^Pace/, 'Reading pace'], [/^Streak/, 'Reading streak'],
+])('%s opens its detail sheet', (name, title) => {
+  render(<Stats {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: name as RegExp }));
+  expect(screen.getByRole('dialog', { name: title as string })).toBeTruthy();
+});
+
+test('the pace row agrees with the pace sheet', () => {
+  render(<Stats {...props} />);
+  const row = screen.getByRole('button', { name: /^Pace/ });
+  expect(row.textContent).toContain('22 pages a day');
+  fireEvent.click(row);
+  expect(within(screen.getByRole('dialog')).getAllByText('22 pages a day').length).toBeGreaterThan(0);
+});
+
+test('Year in review opens for the year shown', () => {
+  render(<Stats {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Year in review' }));
+  expect(props.onOpenYearReview).toHaveBeenCalledWith(2026);
+});
+
+test('Awards opens at page level with the count, the two closest, then every category', async () => {
+  const { container } = render(<Stats {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: /^Awards\s*1 of 5/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Awards' });
+  expect(container.contains(dialog)).toBe(false);
+  const closest = await within(dialog).findByRole('list', { name: 'Closest to unlocking' });
+  expect([...closest.querySelectorAll('.st-award__name')].map(n => n.textContent)).toEqual(['Near', 'Middle']);
+  const books = within(dialog).getByRole('button', { name: /^Books\s*1\/4/ });
+  expect(within(dialog).queryByText('Far')).toBeNull();
+  fireEvent.click(books);
+  expect(within(dialog).getByText('Far')).toBeTruthy();
+  expect(within(dialog).getByText('1/10 books')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Pages\s*0\/1/ }));
+  expect(within(dialog).getByText('Pager')).toBeTruthy();
+});
+
+test('All charts opens at page level, so a transformed page container cannot trap it', async () => {
+  const { container } = render(<Stats {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'All charts' }));
+  const dialog = screen.getByRole('dialog', { name: 'All charts' });
+  expect(container.contains(dialog)).toBe(false);
+  expect(await within(dialog).findByText('Genres')).toBeTruthy();
+});
+
+test('the last finished books open the book, and See all opens the timeline', async () => {
+  render(<Stats {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: /No pages/ }));
+  expect(props.onBookClick).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+  fireEvent.click(screen.getByRole('button', { name: 'See all' }));
+  const dialog = screen.getByRole('dialog', { name: 'Timeline' });
+  expect(await within(dialog).findByText('January 2026')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: /No pages/ }));
+  expect(props.onBookClick).toHaveBeenCalledTimes(2);
 });
 
 test('an empty library offers to add the first book', () => {
