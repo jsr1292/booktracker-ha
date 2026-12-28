@@ -1,4 +1,4 @@
-export interface ShelfLayout { covers: number; empty: number; bar: boolean }
+interface ShelfLayout { covers: number; empty: number; bar: boolean }
 
 export function shelfLayout(reads: number, goal: number): ShelfLayout {
   const bar = goal > 24;

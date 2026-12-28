@@ -4,7 +4,6 @@ import type { Book } from '../types';
 import YearInReview from './YearInReview';
 import { computeYearReview, yearsWithReads } from '../lib/yearReview';
 
-vi.mock('./AnimatedCounter', () => ({ default: ({ value }: { value: number }) => <span>{value}</span> }));
 
 afterEach(cleanup);
 

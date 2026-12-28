@@ -22,9 +22,10 @@ import AchievementConfetti from './components/AchievementConfetti';
 import BottomSheet from './components/BottomSheet';
 import BookPage from './components/BookPage';
 import type { BookFormDraft } from './components/BookForm';
-import { SkeletonHero, SkeletonStats, SkeletonList } from './components/SkeletonCard';
+import { SkeletonHome, SkeletonLibrary } from './components/SkeletonCard';
 import { lookupISBN } from './api/bookLookup';
 import { getReadingGoal, setReadingGoal } from './lib/settings';
+import { awardIcon } from './lib/awardIcons';
 
 // Lazy-load heavy components to reduce initial bundle size
 const Recommendations = lazy(() => import('./components/Recommendations'));
@@ -34,19 +35,13 @@ const YearInReview = lazy(() => import('./components/YearInReview'));
 
 // ── Loading fallbacks for lazy components ──────────────────────────────
 function PageLoader() {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-      <div style={{ color: 'var(--text2)', fontSize: 11 }}>Loading...</div>
-    </div>
-  );
+  return <div className="app-loader">Loading...</div>;
 }
 
 function ModalLoader() {
   return (
     <div className="modal-overlay">
-      <div className="modal-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 200 }}>
-        <div style={{ color: 'var(--text2)', fontSize: 11 }}>Loading...</div>
-      </div>
+      <div className="modal-box app-loader app-loader--modal">Loading...</div>
     </div>
   );
 }
@@ -236,13 +231,7 @@ export default function App() {
       // Skip toast on initial load — only toast for real mid-session unlocks
       const newlyUnlocked = stats.achievements.find(a => a.id === newIds[0]);
       if (newlyUnlocked) {
-        const iconMap: Record<string, string> = {
-          first_steps: '👶', bookworm: '🐛', speed_reader: '⚡', page_turner: '📖',
-          marathon_reader: '🏃', streak_starter: '🔥', consistent_reader: '📅',
-          rating_enthusiast: '⭐', genre_explorer: '🗺️', century_club: '💯',
-          scholar: '🎓', librarian: '📚', master_library: '👑',
-        };
-        setToastAchievement({ id: newlyUnlocked.id, name: newlyUnlocked.name, icon: iconMap[newlyUnlocked.id] || '🏆' });
+        setToastAchievement({ id: newlyUnlocked.id, name: newlyUnlocked.name, icon: awardIcon(newlyUnlocked.id) });
         // Trigger confetti from the toast element
         setTimeout(() => {
           if (toastRef.current) {
@@ -555,7 +544,7 @@ export default function App() {
       <main className="page-container">
         <div key={page} className={`page-slide-${slideDir}`}>
           {page === 'dashboard' && (isInitialLoad && !stats ? (
-            <div className="page-skeleton"><SkeletonHero /><SkeletonStats /><SkeletonList count={4} /></div>
+            <SkeletonHome />
           ) : (
             <PullToRefresh onRefresh={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}>
               <Dashboard books={books} readingGoal={readingGoal}
@@ -566,7 +555,7 @@ export default function App() {
             </PullToRefresh>
           ))}
           {page === 'books' && (isInitialLoad && books.length === 0 ? (
-            <div className="page-skeleton"><SkeletonList count={5} /></div>
+            <SkeletonLibrary />
           ) : (
             <PullToRefresh onRefresh={fetchBooks}>
               <BookList books={books} onDelete={handleDeleteBook} onOpenDetail={openBook}
@@ -646,12 +635,10 @@ export default function App() {
 
       {/* ── SCAN LOADING ── */}
       {scanLoading && createPortal(
-        <div className="scan-overlay">
+        <div className="scan-overlay" role="status">
           <div className="scan-overlay-inner">
-            <div style={{ color: 'var(--gold)', fontSize: 11, marginBottom: 12 }}>Looking up ISBN...</div>
-            <div style={{ width: 120, height: 2, background: 'var(--fill-2)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}>
-              <div style={{ height: '100%', background: 'var(--gold)', borderRadius: 'var(--r-pill)', animation: 'scanBar 1.5s ease-in-out infinite', width: '60%' }} />
-            </div>
+            <div className="scan-overlay-text">Looking up ISBN...</div>
+            <div className="scan-overlay-track" aria-hidden="true"><div className="scan-overlay-bar" /></div>
           </div>
         </div>, document.body
       )}
@@ -668,7 +655,7 @@ export default function App() {
             <div className="achievement-toast-label">Achievement unlocked!</div>
             <div className="achievement-toast-name">{toastAchievement.name}</div>
           </div>
-          <button className="achievement-toast-close" onClick={(e) => { e.stopPropagation(); setToastAchievement(null); }}>×</button>
+          <button type="button" className="achievement-toast-close" aria-label="Close" onClick={(e) => { e.stopPropagation(); setToastAchievement(null); }}>×</button>
         </div>, document.body
       )}
 

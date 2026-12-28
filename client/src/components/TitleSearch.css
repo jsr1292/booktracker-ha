@@ -2,7 +2,7 @@
 .ts .input-field { min-height: 46px; }
 .ts .ts-offline-input { color: var(--text3); padding-right: 92px; }
 .ts-offline { position: absolute; right: 12px; top: 23px; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text2); pointer-events: none; }
-.ts-menu { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin-top: 4px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg2); box-shadow: var(--glass-shadow); }
+.ts-menu { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin-top: 4px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg2); box-shadow: var(--shadow-float); }
 .ts-note { padding: 12px 14px; font-size: 13px; color: var(--text2); }
 .ts-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 12px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
 .ts-option + .ts-option { border-top: 1px solid var(--line); }

@@ -13,7 +13,7 @@ export interface YearRead {
   days: number | null;
 }
 
-export interface YearReview {
+interface YearReview {
   year: number;
   reads: YearRead[];
   readsCount: number;
