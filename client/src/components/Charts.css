@@ -1,0 +1,18 @@
+.st-chart { margin-top: 28px; }
+.st-chart h2 { font-size: 20px; font-weight: 700; letter-spacing: -.014em; }
+.st-chart > p { margin: 2px 0 14px; font-size: 13px; color: var(--text2); }
+.st-cols { display: flex; gap: 6px; list-style: none; }
+.st-cols li { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.st-col__value { min-height: 16px; font-size: 11px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.st-col__area { display: flex; align-items: flex-end; width: 100%; max-width: 30px; height: 96px; border-bottom: 1px solid var(--line); }
+.st-col__bar { width: 100%; border-radius: 3px 3px 0 0; background: var(--gold); }
+.st-col__label { min-height: 15px; font-size: 11px; color: var(--text2); white-space: nowrap; }
+.st-line { display: block; width: 100%; height: 130px; overflow: visible; }
+.st-line__grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.st-line__series { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.st-line__ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--text2); }
+.st-genres { list-style: none; }
+.st-genres li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-bottom: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.st-genre__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-genre__track { grid-column: 1 / -1; height: 6px; }
+.st-genre__track span { display: block; height: 100%; border-radius: 0 3px 3px 0; background: var(--gold); }

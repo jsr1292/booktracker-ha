@@ -84,7 +84,7 @@ test.each(['Escape', 'Back'])('moves focus into review and returns to the Stats 
       {year !== null && <YearInReview books={books} initialYear={year} onClose={() => setYear(null)} />}</>;
   }
   render(<Screen />);
-  const card = screen.getByRole('button', { name: /Your .* in books/ });
+  const card = screen.getByRole('button', { name: 'Year in review' });
   // Pointer activation need not focus buttons (e.g. Safari).
   fireEvent.click(card);
   const back = screen.getByRole('button', { name: /back/i });
