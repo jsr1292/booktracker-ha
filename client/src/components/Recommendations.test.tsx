@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 async function search() {
   fireEvent.change(screen.getByPlaceholderText('Search any book or author...'), { target: { value: 'unique' } });
-  await screen.findByText('A Unique Result');
+  await screen.findByRole('button', { name: 'A Unique Result, Writer' });
 }
 
 test('heart quick adds a planned book once with work details', async () => {
@@ -71,15 +71,14 @@ test('add failure leaves heart empty with an error', async () => {
 test('search results appear on the active Trending tab', async () => {
   render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
   fireEvent.change(screen.getByPlaceholderText('Search any book or author...'), { target: { value: 'unique' } });
-  expect(await screen.findByText('A Unique Result')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'A Unique Result, Writer' })).toBeTruthy();
 });
 
 test('Discover form add carries the work key', async () => {
   const onAddBook = vi.fn();
   render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={onAddBook} onQuickAdd={vi.fn()} />);
   fireEvent.change(screen.getByPlaceholderText('Search any book or author...'), { target: { value: 'unique' } });
-  await screen.findByText('A Unique Result');
-  fireEvent.click(screen.getByText('A Unique Result'));
+  fireEvent.click(await screen.findByRole('button', { name: 'A Unique Result, Writer' }));
   fireEvent.click(screen.getByRole('button', { name: /Add to Library/ }));
   expect(onAddBook).toHaveBeenCalledWith(expect.objectContaining({ openlibrary_key: '/works/OL1W' }));
 });
@@ -90,4 +89,12 @@ test('the old wishlist key is cleared', () => {
   render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
   expect(removeItem).toHaveBeenCalledWith('wishlist');
   vi.unstubAllGlobals();
+});
+
+test('the tabs say which one is open', () => {
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Trending' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Browse' }));
+  expect(screen.getByRole('button', { name: 'Browse' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Fantasy' }).getAttribute('aria-pressed')).toBe('false');
 });

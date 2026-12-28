@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import './AchievementConfetti.css';
 
 interface ConfettiProps {
   x: number;
@@ -19,7 +20,8 @@ interface Particle {
   alpha: number;
 }
 
-const COLORS = ['var(--gold)', 'var(--gold-light)', '#f0d78c', '#b8943f', '#d4b05a'];
+// A canvas cannot take var(), so the tokens are read from the page. Mostly gold.
+const COLOR_TOKENS = ['--gold', '--gold', '--gold', '--text', '--text2'];
 const GRAVITY = 0.25;
 const PARTICLE_COUNT = 25;
 const DURATION = 1500;
@@ -29,8 +31,10 @@ export default function Confetti({ x, y, onComplete }: ConfettiProps) {
   const particlesRef = useRef<Particle[]>([]);
   const rafRef = useRef<number | null>(null);
   const startTimeRef = useRef<number | null>(null);
+  const [reduced] = useState(() => !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
   useEffect(() => {
+    if (reduced) { onComplete?.(); return; }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -39,6 +43,9 @@ export default function Confetti({ x, y, onComplete }: ConfettiProps) {
     // Size canvas to viewport
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
+
+    const styles = getComputedStyle(canvas);
+    const colors = COLOR_TOKENS.map(token => styles.getPropertyValue(token).trim());
 
     // Init particles
     particlesRef.current = Array.from({ length: PARTICLE_COUNT }, () => {
@@ -52,7 +59,7 @@ export default function Confetti({ x, y, onComplete }: ConfettiProps) {
         rotation: Math.random() * 360,
         rotationSpeed: (Math.random() - 0.5) * 12,
         size: 3 + Math.random() * 4,
-        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        color: colors[Math.floor(Math.random() * colors.length)],
         shape: Math.random() > 0.5 ? 'circle' : 'rect',
         alpha: 1,
       };
@@ -108,16 +115,7 @@ export default function Confetti({ x, y, onComplete }: ConfettiProps) {
         if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
     };
-  }, [x, y, onComplete]);
+  }, [x, y, onComplete, reduced]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        pointerEvents: 'none',
-        zIndex: 99999 }}
-    />
-  );
+  return reduced ? null : <canvas ref={canvasRef} className="cf-canvas" />;
 }

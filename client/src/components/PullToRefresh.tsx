@@ -1,4 +1,5 @@
 import React, { useRef, useCallback, useEffect } from 'react';
+import './PullToRefresh.css';
 
 interface PullToRefreshProps {
   onRefresh: () => Promise<void>;
@@ -109,39 +110,25 @@ export default function PullToRefresh({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      style={{ minHeight: '100%' }}
+      className="ptr"
     >
       {/* Pull indicator */}
-      <div
-        ref={indicatorRef}
-        style={{
-          height: 0,
-          overflow: 'hidden',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transition: 'height 0.3s ease-out' }}
-      >
+      <div ref={indicatorRef} className="ptr-indicator">
         {/* Spinner (shown during loading) */}
-        <div className="ptr-spinner" style={{ display: 'none', flexDirection: 'column', alignItems: 'center', gap: 6, paddingBottom: 8 }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ animation: 'spin 0.8s linear infinite' }}>
-            <circle cx="12" cy="12" r="10" stroke="rgba(201,168,76,0.2)" strokeWidth="2" />
-            <path d="M12 2a10 10 0 0 1 10 10" stroke="#c9a84c" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-          <span style={{ fontSize: 11, color: 'var(--gold)', fontFamily: 'var(--font-ui)' }}>
-            Refreshing...
-          </span>
+        <div className="ptr-spinner" role="status">
+          <span className="ptr-ring" aria-hidden="true" />
+          Refreshing...
         </div>
 
         {/* Arrow (shown while pulling) */}
-        <div className="ptr-arrow" style={{ display: 'none', paddingBottom: 8 }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ transition: 'transform 0.2s ease' }}>
-            <path d="M12 5v14M5 12l7 7 7-7" stroke="#c9a84c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <div className="ptr-arrow" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 5v14M5 12l7 7 7-7" />
           </svg>
         </div>
       </div>
 
-      <div ref={contentRef} style={{ willChange: 'transform' }}>
+      <div ref={contentRef} className="ptr-content">
         {children}
       </div>
     </div>

@@ -1,0 +1,39 @@
+/* The sheet is a column, so the save bar sits at its bottom even when the form is short.
+   The safe-area space moves from the box into the bar, or content would show under it. */
+.book-form-box:has(.bf) { display: flex; flex-direction: column; padding-bottom: 0; scroll-padding-bottom: 96px; }
+.book-form-box:has(.bf) > .book-form-header { flex-shrink: 0; }
+.book-form-body:has(> .bf) { display: flex; flex-direction: column; flex: 1 0 auto; padding: 8px 20px 0; }
+
+.bf { display: flex; flex-direction: column; flex: 1 0 auto; gap: 16px; }
+.bf > div { min-width: 0; }
+.bf-label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text2); }
+.bf .input-field { min-height: 46px; min-width: 0; scroll-margin: 70px 0 96px; }
+.bf .input-field[aria-invalid="true"] { border-color: var(--red); }
+/* Beats the compact date field that .modal-box sets. */
+.bf input[type="date"].input-field { -webkit-appearance: none; appearance: none; min-height: 46px !important; padding: 10px 12px !important; }
+.bf-notes { resize: vertical; }
+.bf-error { margin-top: 4px; font-size: 13px; color: var(--red); }
+.bf-notice { font-size: 13px; color: var(--text2); }
+.bf-filled { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--green); }
+.bf-title-row { display: flex; gap: 8px; align-items: flex-start; }
+.bf-title-field { flex: 1; min-width: 0; }
+.bf-title-row .scan-button { width: 46px; min-height: 46px; }
+.bf-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+.bf-pair > div { min-width: 0; }
+.bf-series { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+.bf .bf-format .segmented-item { min-height: 44px; }
+.bf .segmented { flex-shrink: 0; }
+.bf-more { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text2); font-size: 15px; text-align: left; cursor: pointer; }
+.bf-more svg { flex-shrink: 0; }
+.bf-more.is-open svg { transform: rotate(90deg); }
+.bf .bf-lookup { width: 100%; margin-top: 8px; }
+.bf-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.bf-tags--suggested { margin: 8px 0 0; }
+.bf-tag { display: inline-flex; align-items: center; max-width: 100%; min-height: 44px; padding-left: 14px; border-radius: var(--r-pill); background: var(--fill-1); font-size: 13px; }
+.bf-tag > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bf-tag button { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 0; background: none; color: var(--text2); cursor: pointer; }
+.bf .bf-suggestion { max-width: 100%; padding: 0 14px; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.bf-submit { position: sticky; bottom: 0; z-index: 4; margin: auto -20px 0; padding: 10px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg2); }
+.bf-submit .bf-error { margin: 0 0 8px; }
+@media (min-width: 600px) { .bf-submit { padding-bottom: 16px; } }

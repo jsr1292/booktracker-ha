@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Quagga from '@ericblade/quagga2';
+import Icon from './Icon';
+import './BarcodeScanner.css';
 
 interface Props {
   onDetected: (isbn: string) => void;
@@ -70,12 +72,9 @@ export default function BarcodeScanner({ onDetected, onClose }: Props) {
 
     container.innerHTML = '';
     const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none;';
-    overlay.innerHTML = '<div style="position:absolute;inset:24px;border:2px solid rgba(0,209,255,0.35);border-radius:12px;box-shadow:0 0 20px rgba(0,209,255,0.1) inset;"></div><div style="position:absolute;top:50%;left:0;right:0;height:2px;background:rgba(0,209,255,0.5);animation:scan 2s ease-in-out infinite;"></div>';
+    overlay.className = 'sc-overlay';
+    overlay.innerHTML = '<div class="sc-frame"></div><div class="sc-line"></div>';
     container.appendChild(overlay);
-    const style = document.createElement('style');
-    style.textContent = '@keyframes scan{0%,100%{top:20%;opacity:0}50%{top:80%;opacity:1}}';
-    container.appendChild(style);
 
     try {
       quaggaRef.current = Quagga;
@@ -104,86 +103,49 @@ export default function BarcodeScanner({ onDetected, onClose }: Props) {
     };
   }, [showManualEntry]);
 
-  return (
-    <div className="fixed inset-0 z-[200] flex flex-col" style={{ background: 'var(--bg)' }}>
-      {/* Header */}
-      <div
-        className="flex items-center justify-between px-4"
-        style={{
-          paddingTop: 'max(16px, env(safe-area-inset-top))',
-          paddingBottom: 12,
-          background: 'rgba(0,0,0,0.5)' }}
-      >
-        <button
-          onClick={handleClose}
-          style={{
-            background: 'var(--fill-2)',
-            border: '1px solid var(--glass-stroke)',
-            borderRadius: 'var(--r-pill)',
-            padding: '8px 16px',
-            color: 'var(--text)',
-            fontSize: 12,
-            cursor: 'pointer',
-            fontFamily: 'var(--font-ui)' }}
-        >
-          Cancel
-        </button>
-        <div className="text-xs font-medium text-white">Scan Barcode</div>
-        <div style={{ width: 68 }} />
-      </div>
+  const submitISBN = () => { const cleaned = manualISBN.trim(); if (/^\d{10}(\d{3})?$|^\d{9}X$/.test(cleaned)) onDetected(cleaned); };
 
-      {/* Camera view */}
-      <div className="flex-1 flex flex-col items-center justify-center p-4">
+  return (
+    <div className="sc">
+      <header className="sc-header">
+        <button type="button" className="sc-cancel" onClick={handleClose}>Cancel</button>
+        <h2>Scan barcode</h2>
+      </header>
+
+      <div className="sc-body">
         {showManualEntry ? (
-            <div className="text-center" style={{ width: '100%', maxWidth: 280 }}>
-              <div style={{ fontSize: 48, marginBottom: 12 }}>🔍</div>
-              <p style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>Enter ISBN manually</p>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  type="text"
-                  value={manualISBN}
-                  onChange={e => setManualISBN(e.target.value.replace(/[^\dXx]/g, '').toUpperCase())}
-                  onKeyDown={e => { if (e.key === 'Enter') { const cleaned = manualISBN.trim(); if (/^\d{10}(\d{3})?$|^\d{9}X$/.test(cleaned)) onDetected(cleaned); } }}
-                  placeholder="Enter ISBN"
-                  maxLength={13}
-                  autoFocus
-                  style={{ flex: 1, padding: '10px 12px', borderRadius: 'var(--r-sm)', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', color: 'var(--text)', fontSize: 13, fontFamily: 'var(--font-ui)', outline: 'none' }}
-                />
-                <button
-                  onClick={() => { const cleaned = manualISBN.trim(); if (/^\d{10}(\d{3})?$|^\d{9}X$/.test(cleaned)) onDetected(cleaned); }}
-                  style={{ padding: '10px 16px', borderRadius: 'var(--r-sm)', background: 'rgba(0,209,255,0.15)', border: '1px solid rgba(0,209,255,0.3)', color: '#00d1ff', fontSize: 12, cursor: 'pointer', fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap' }}
-                >
-                  Search
-                </button>
-              </div>
-              <button onClick={() => { setError(null); setShowManualEntry(false); }} style={{ marginTop: 12, fontSize: 11, color: 'var(--text3)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>← Back</button>
-            </div>
+          <div className="sc-panel">
+            <label className="sc-label" htmlFor="sc-isbn">Enter ISBN manually</label>
+            <input
+              id="sc-isbn"
+              className="input-field"
+              type="text"
+              value={manualISBN}
+              onChange={e => setManualISBN(e.target.value.replace(/[^\dXx]/g, '').toUpperCase())}
+              onKeyDown={e => { if (e.key === 'Enter') submitISBN(); }}
+              placeholder="Enter ISBN"
+              maxLength={13}
+              autoComplete="off"
+              autoFocus
+            />
+            <button type="button" className="btn-primary" onClick={submitISBN}>Search</button>
+            <button type="button" className="btn-quiet" onClick={() => { setError(null); setShowManualEntry(false); }}><Icon name="back" size={18} />Back</button>
+          </div>
         ) : error ? (
-          <div className="text-center">
-            <div style={{ fontSize: 48, marginBottom: 12 }}>📷</div>
-            <p style={{ fontSize: 14, color: '#ff4d6a', marginBottom: 16 }}>{error}</p>
-            <button onClick={() => setShowManualEntry(true)} style={{ fontSize: 12, color: '#00d1ff', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'var(--font-ui)' }}>Enter ISBN manually</button>
+          <div className="sc-panel">
+            <span className="sc-mark"><Icon name="scan" size={40} /></span>
+            <p className="sc-error" role="alert">{error}</p>
+            <button type="button" className="btn-primary" onClick={() => setShowManualEntry(true)}>Enter ISBN manually</button>
+            <button type="button" className="btn-quiet" onClick={handleClose}>Type the book instead</button>
           </div>
         ) : (
-          <>
+          <div className="sc-panel">
             {/* The key stops React reusing this div, and Quagga's video inside it, for the other views. */}
-            <div
-              key="camera"
-              ref={containerRef}
-              className="scanner-preview relative w-full max-w-sm aspect-[4/3] rounded-xl overflow-hidden"
-              style={{ background: '#0b0f19', borderRadius: 'var(--r-lg)' }}
-            />
-            <style>{`.scanner-preview video, .scanner-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }`}</style>
-            <p style={{ fontSize: 11, color: 'var(--text2)', marginTop: 16, textAlign: 'center' }}>
-              Point camera at book barcode (ISBN)
-            </p>
-            <button onClick={() => { stopCamera(); setShowManualEntry(true); }} style={{ marginTop: 12, fontSize: 12, color: '#00d1ff', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'var(--font-ui)' }}>Enter ISBN manually</button>
-            {!isOnline && (
-              <p style={{ fontSize: 11, color: 'var(--text3)', marginTop: 8, textAlign: 'center' }}>
-                📡 ISBN lookup requires internet. Manual entry remains available.
-              </p>
-            )}
-          </>
+            <div key="camera" ref={containerRef} className="scanner-preview" />
+            <p className="sc-hint">Point camera at book barcode (ISBN)</p>
+            <button type="button" className="btn-quiet" onClick={() => { stopCamera(); setShowManualEntry(true); }}>Enter ISBN manually</button>
+            {!isOnline && <p className="sc-hint"><Icon name="offline" size={16} /> ISBN lookup requires internet. Manual entry remains available.</p>}
+          </div>
         )}
       </div>
     </div>

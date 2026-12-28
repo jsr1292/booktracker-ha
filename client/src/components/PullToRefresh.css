@@ -1,0 +1,7 @@
+.ptr { min-height: 100%; }
+.ptr-indicator { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; transition: height .3s ease-out; color: var(--text2); }
+.ptr-spinner { display: none; align-items: center; gap: 8px; padding-bottom: 8px; font-size: 13px; }
+.ptr-ring { width: 16px; height: 16px; border: 2px solid var(--fill-2); border-top-color: var(--text2); border-radius: 50%; animation: spin .8s linear infinite; }
+.ptr-arrow { display: none; padding-bottom: 8px; }
+.ptr-arrow svg { transition: transform .2s ease; }
+.ptr-content { will-change: transform; }
