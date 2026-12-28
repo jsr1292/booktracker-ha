@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import React, { useState, useEffect, useLayoutEffect, useCallback, lazy, Suspense, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, lazy, Suspense, useRef, type ReactNode } from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
 import type { Book } from './types';
 import { getBooks, createBook, updateBook, deleteBook, getStats, exportBooks, importBooks } from './lib/db';
@@ -13,7 +13,8 @@ import AuthScreen from './components/AuthScreen';
 import AccountSheet from './components/AccountSheet';
 import StatsScreen from './components/Stats';
 import Toasts from './components/Toasts';
-import PushScreen from './components/PushScreen';
+import PushScreen, { useDialogFocus } from './components/PushScreen';
+import { pushOverlay } from './lib/overlayHistory';
 import useToasts from './lib/useToasts';
 import useBookActions from './lib/useBookActions';
 import PullToRefresh from './components/PullToRefresh';
@@ -92,6 +93,28 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Updating...' : 'Update password'}</button>
     </form>
   );
+}
+
+/** The add/edit form's layer. Focus stays inside. Escape does nothing and Back asks first, so typed text isn't lost. */
+function FormSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const typed = useRef(false);
+  const latestClose = useRef(onClose);
+  latestClose.current = onClose;
+  useDialogFocus(ref, () => {}, 220);
+  useEffect(() => {
+    let release = () => {};
+    const register = () => {
+      release = pushOverlay(() => {
+        if (!typed.current || window.confirm('Discard what you typed?')) latestClose.current();
+        else register();
+      });
+    };
+    register();
+    return () => release();
+  }, []);
+  return <div ref={ref} tabIndex={-1} className="modal-overlay book-form-overlay" role="dialog" aria-modal="true" aria-label={label}
+    onChange={() => { typed.current = true; }}>{children}</div>;
 }
 
 type Page = 'dashboard' | 'books' | 'recommendations' | 'stats';
@@ -573,7 +596,7 @@ export default function App() {
       {showForm && createPortal(
         <ErrorBoundary>
         <Suspense fallback={<ModalLoader />}>
-          <div className="modal-overlay book-form-overlay" role="dialog" aria-modal="true" aria-label={editingBook ? 'Edit book' : 'Add book'}>
+          <FormSheet label={editingBook ? 'Edit book' : 'Add book'} onClose={closeForm}>
             <div className="modal-box book-form-box">
               <div className="modal-header book-form-header">
                 <button type="button" className="book-form-cancel" onClick={closeForm}>Cancel</button>
@@ -596,7 +619,7 @@ export default function App() {
                 />
               </div>
             </div>
-          </div>
+          </FormSheet>
         </Suspense>
         </ErrorBoundary>, document.body
       )}
@@ -608,7 +631,7 @@ export default function App() {
           onReread={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}
           onOpenSeries={series => { setLibraryFilter({ key: Date.now(), series }); setDetailBookId(null); navigateTo('books'); }}
           onOpenTag={tag => { setLibraryFilter({ key: Date.now(), tag }); setDetailBookId(null); navigateTo('books'); }}
-          onEdit={() => { setDetailBookId(null); handleEditBook(detailBook); }}
+          onEdit={() => handleEditBook(detailBook)}
           onDelete={() => { if (detailBook.id != null) void handleDeleteBook(detailBook.id); }}
           onAddBook={handleRecommendationAdd} />}
       </PushScreen>

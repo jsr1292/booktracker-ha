@@ -3,9 +3,15 @@ import type { Book } from '../types';
 import { pageAt } from '../lib/pageScrub';
 import './PageProgress.css';
 
-interface Props { book: Book; onSave: (page: number | null) => Promise<void>; onFinish?: () => Promise<void> }
+interface Props {
+  book: Book;
+  onSave: (page: number | null) => Promise<void>;
+  onFinish?: () => Promise<void>;
+  /** Offer "Mark as finished" before the last page too, as a quiet button. */
+  finishAnytime?: boolean;
+}
 
-function Progress({ book, onSave, onFinish }: Props) {
+function Progress({ book, onSave, onFinish, finishAnytime }: Props) {
   const max = book.pages && book.pages > 0 ? book.pages : null;
   const [page, setPage] = useState(book.current_page ?? null);
   const shown = useRef(page);
@@ -59,6 +65,7 @@ function Progress({ book, onSave, onFinish }: Props) {
     }
     isEditing.current = false; setEditing(false); void save(next, shown.current);
   };
+  const atEnd = !!max && (page ?? 0) >= max;
   const number = page === null || page === 0 ? '–' : String(page);
   const description = `Page ${number}${max ? ` of ${max}` : ''}`;
   return <div className="page-progress" aria-busy={busy}>
@@ -107,7 +114,7 @@ function Progress({ book, onSave, onFinish }: Props) {
       </div>
     </div>}
     {error && <p className="page-progress__error" role="alert">{error}</p>}
-    {max && (page ?? 0) >= max && onFinish && <button type="button" className="btn-primary page-progress__finish" disabled={busy} onClick={async () => {
+    {onFinish && (atEnd || finishAnytime) && <button type="button" className={`${atEnd ? 'btn-primary' : 'btn-quiet'} page-progress__finish`} disabled={busy} onClick={async () => {
       if (saving.current) return;
       saving.current = true; setBusy(true); setError('');
       try { await onFinish(); } catch (reason) { if (mounted.current) setError(reason instanceof Error ? reason.message : 'Could not finish this book. Try again.'); }

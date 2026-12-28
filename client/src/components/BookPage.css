@@ -1,5 +1,4 @@
 .bp { max-width: 520px; margin-inline: auto; overflow-wrap: anywhere; }
-.bp-bar { display: flex; justify-content: flex-end; }
 .bp .bp-cover { width: 172px; margin: 0 auto; border-radius: 9px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
 html.light .bp .bp-cover { box-shadow: 0 6px 18px rgba(20,20,40,.22); }
 .bp-title { margin-top: 22px; text-align: center; font-size: 27px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
@@ -12,7 +11,7 @@ button.bp-series { cursor: pointer; }
 
 .bp-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
 .bp .bp-action { width: 100%; min-height: 48px; }
-.bp .page-progress__finish { margin-top: 12px; }
+.bp .page-progress__finish { min-height: 48px; margin-top: 10px; }
 .bp-error { color: var(--red); font-size: 13px; }
 
 .bp-facts { margin-top: 22px; color: var(--text2); font-size: 14px; line-height: 1.55; }

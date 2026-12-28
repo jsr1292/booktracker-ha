@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { Book } from '../types';
 import { fetchAuthorWorks, fetchWorkRatings, getCoverUrl, resolveAuthorKey, type OLWork } from '../lib/openLibrary';
 import { readsOf, safeDate } from '../lib/bookFields';
@@ -8,6 +7,7 @@ import BottomSheet from './BottomSheet';
 import Cover from './Cover';
 import Icon from './Icon';
 import PageProgress from './PageProgress';
+import { PushScreenActions } from './PushScreen';
 import { HeaderButton } from './ScreenHeader';
 import './BookPage.css';
 
@@ -47,39 +47,21 @@ function Stars({ rating, label }: { rating: number; label: string }) {
 
 function Page({ book, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgress, onMarkFinished, onStartReading, onReread, onOpenSeries, onOpenTag }: Props) {
   const root = useRef<HTMLDivElement>(null);
-  const progress = useRef<HTMLDivElement>(null);
-  const [bar, setBar] = useState<Element | null>(null);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const [actionError, setActionError] = useState('');
   const [historyError, setHistoryError] = useState('');
-  const [finishShown, setFinishShown] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [ratings, setRatings] = useState<{ average: number | null; count: number | null } | null>(null);
   const [works, setWorks] = useState<OLWork[]>([]);
   const [worksLoading, setWorksLoading] = useState(false);
 
-  // Mounted afresh for each book, inside a screen that may have been scrolled: start at the top,
-  // and find the screen's bar for the options button.
+  // Mounted afresh for each book, inside a screen that may have been scrolled.
   useLayoutEffect(() => {
     const screen = root.current?.closest('.push-screen');
-    if (!screen) return;
-    screen.scrollTop = 0;
-    setBar(screen.querySelector('.push-screen__actions'));
+    if (screen) screen.scrollTop = 0;
   }, []);
-
-  // PageProgress offers its own "Mark as finished" at the last page, also while dragging. Watch for it,
-  // so there is never a second one.
-  useLayoutEffect(() => {
-    const node = progress.current;
-    if (!node) return;
-    const check = () => setFinishShown(!!node.querySelector('.page-progress__finish'));
-    check();
-    const observer = new MutationObserver(check);
-    observer.observe(node, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [book.status]);
 
   useEffect(() => {
     setRatings(null);
@@ -152,10 +134,8 @@ function Page({ book, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgres
   const action = (label: string, kind: 'btn-primary' | 'btn-quiet', onClick: () => void) =>
     <button type="button" className={`${kind} bp-action`} disabled={busy} onClick={onClick}>{label}</button>;
 
-  const options = <HeaderButton icon="more" label="Book options" onClick={() => setMenu(true)} />;
-
   return <div className="bp" ref={root}>
-    {bar ? createPortal(options, bar) : <div className="bp-bar">{options}</div>}
+    <PushScreenActions><HeaderButton icon="more" label="Book options" onClick={() => setMenu(true)} /></PushScreenActions>
 
     <Cover book={book} size="L" label className="bp-cover" />
     <h1 className="bp-title">{book.title}</h1>
@@ -166,10 +146,7 @@ function Page({ book, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgres
     {!!book.rating && <p className="bp-rating"><Stars rating={book.rating} label={`Your rating: ${book.rating} out of 5`} /></p>}
 
     <div className="bp-actions">
-      {book.status === 'reading' && <>
-        <div ref={progress}><PageProgress book={book} onSave={onSaveProgress} onFinish={onMarkFinished} /></div>
-        {!finishShown && action('Mark as finished', 'btn-quiet', () => void run(onMarkFinished, 'Could not mark as finished'))}
-      </>}
+      {book.status === 'reading' && <PageProgress book={book} onSave={onSaveProgress} onFinish={onMarkFinished} finishAnytime />}
       {book.status === 'planned' && action('Start reading', 'btn-primary', () => void run(onStartReading, 'Could not start this book'))}
       {book.status === 'abandoned' && action('Pick it up again', 'btn-primary', () => void run(onStartReading, 'Could not start this book'))}
       {book.status === 'finished' && book.id != null && action('Read again', 'btn-quiet', readAgain)}

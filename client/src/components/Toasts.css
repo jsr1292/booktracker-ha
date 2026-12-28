@@ -1,4 +1,6 @@
 .quiet-toasts { position: fixed; bottom: calc(var(--above-nav) + 12px); left: 14px; right: 14px; margin-inline: auto; max-width: 520px; z-index: 400; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+/* No tab bar under a full-screen page or a form. */
+body:has(> div > .push-screen) .quiet-toasts, body:has(.book-form-overlay) .quiet-toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
 .quiet-toast { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--bar); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: var(--text); pointer-events: auto; font-size: 15px; }
 .quiet-toast--error .quiet-toast__message { color: var(--red); }
 .quiet-toast__message { flex: 1; min-width: 0; overflow-wrap: anywhere; }

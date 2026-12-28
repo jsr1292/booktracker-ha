@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { pushOverlay } from '../lib/overlayHistory';
 import ModalPortal from './ModalPortal';
 import { HeaderButton } from './ScreenHeader';
@@ -38,6 +39,14 @@ export function useDialogFocus(ref: RefObject<HTMLDivElement>, close: () => void
   }, [ref, level]);
 }
 
+const ActionsSlot = createContext<HTMLElement | null>(null);
+
+/** Buttons for the bar of the screen this renders in; outside a PushScreen they render in place. */
+export function PushScreenActions({ children }: { children: ReactNode }): JSX.Element {
+  const slot = useContext(ActionsSlot);
+  return <>{slot ? createPortal(children, slot) : children}</>;
+}
+
 interface Props { open: boolean; onClose: () => void; title?: string; label: string; actions?: ReactNode; children: ReactNode }
 
 function OpenScreen({ onClose, title, label, actions, children }: Omit<Props, 'open'>) {
@@ -46,6 +55,7 @@ function OpenScreen({ onClose, title, label, actions, children }: Omit<Props, 'o
   latestClose.current = onClose;
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const [leaving, setLeaving] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const close = useCallback(() => {
     if (timer.current) return;
     setLeaving(true);
@@ -58,8 +68,8 @@ function OpenScreen({ onClose, title, label, actions, children }: Omit<Props, 'o
     return () => { clearTimeout(timer.current); release(); };
   }, []);
   return <ModalPortal><div ref={ref} className={`push-screen${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
-    <div className="push-screen__bar"><HeaderButton icon="back" label="Back" onClick={close}/><div className="push-screen__actions">{actions}</div></div>
-    <div className="push-screen__body">{title && <h1>{title}</h1>}{children}</div>
+    <div className="push-screen__bar"><HeaderButton icon="back" label="Back" onClick={close}/><div ref={setSlot} className="push-screen__actions">{actions}</div></div>
+    <div className="push-screen__body">{title && <h1>{title}</h1>}<ActionsSlot.Provider value={slot}>{children}</ActionsSlot.Provider></div>
   </div></ModalPortal>;
 }
 

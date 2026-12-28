@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Book } from './types';
 import type { SyncStatus } from './lib/sync';
@@ -121,4 +121,37 @@ test('a book removed by sync closes its full page', async () => {
   books = [];
   await act(async () => { mocks.syncListener({ state: 'idle', lastSyncedAt: Date.now(), errorMessage: null }); });
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The shelf' })).toBeNull());
+});
+
+test('editing keeps the book page open underneath and shows the saved change', async () => {
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Open book' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Book options' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  await screen.findByRole('dialog', { name: 'Edit book' });
+  fireEvent.change(screen.getByDisplayValue('The shelf'), { target: { value: 'The new shelf' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit book' })).toBeNull());
+  expect(screen.getByRole('dialog', { name: 'The new shelf' })).toBeTruthy();
+});
+
+test('Back closes an untouched form, and asks before dropping typed text', async () => {
+  await openApp();
+  const back = () => act(async () => { window.dispatchEvent(new PopStateEvent('popstate', { state: { overlay: 0 } })); });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  fireEvent.click(screen.getByTitle('Add book'));
+  await screen.findByRole('dialog', { name: 'Add book' });
+  await back();
+  expect(screen.queryByRole('dialog', { name: 'Add book' })).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByTitle('Add book'));
+  const title = within(await screen.findByRole('dialog', { name: 'Add book' })).getAllByRole('textbox')[0];
+  fireEvent.change(title, { target: { value: 'Emma' } });
+  await back();
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(screen.getByDisplayValue('Emma')).toBeTruthy();
+  confirm.mockReturnValue(true);
+  await back();
+  expect(screen.queryByRole('dialog', { name: 'Add book' })).toBeNull();
 });

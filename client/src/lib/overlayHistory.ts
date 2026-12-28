@@ -5,7 +5,8 @@ let listening = false;
 
 function onPop(e: PopStateEvent) {
   const depth = Number(e.state?.overlay ?? 0);
-  while (stack.length > depth) stack.pop()!.onBack();
+  // Taken off the stack first: a screen that refuses to close registers itself again.
+  for (const entry of stack.splice(depth).reverse()) entry.onBack();
 }
 
 /** Registers an open screen with the browser history. Returns a release for closing it any other way. */
