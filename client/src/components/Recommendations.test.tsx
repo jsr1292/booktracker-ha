@@ -12,7 +12,8 @@ vi.mock('../lib/openLibrary', () => ({
 }));
 
 import Recommendations from './Recommendations';
-import { fetchWorkDetails } from '../lib/openLibrary';
+import { fetchSubject, fetchWorkDetails, searchOpenLibrary } from '../lib/openLibrary';
+import { getBooks } from '../lib/db';
 
 afterEach(cleanup);
 
@@ -97,4 +98,30 @@ test('the tabs say which one is open', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Browse' }));
   expect(screen.getByRole('button', { name: 'Browse' }).getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByRole('button', { name: 'Fantasy' }).getAttribute('aria-pressed')).toBe('false');
+});
+
+test('a failed search says so, does not claim 0 results, and Retry searches again', async () => {
+  vi.mocked(searchOpenLibrary).mockRejectedValueOnce(new Error('timeout'));
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
+  fireEvent.change(screen.getByPlaceholderText('Search any book or author...'), { target: { value: 'unique' } });
+  expect(screen.queryByText(/results? for/)).toBeNull();
+  expect(await screen.findByText('Could not search Open Library.')).toBeTruthy();
+  expect(screen.queryByText(/results? for/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('button', { name: 'A Unique Result, Writer' })).toBeTruthy();
+  expect(screen.queryByText('Could not search Open Library.')).toBeNull();
+  expect(screen.getByText('1 result for "unique"')).toBeTruthy();
+});
+
+test('each tab shows only its own loading error', async () => {
+  vi.mocked(getBooks).mockResolvedValueOnce([{ id: 1, title: 'Read', author: 'Writer', genre: 'Fantasy', rating: 5, status: 'finished' } as any]);
+  vi.mocked(fetchSubject).mockRejectedValueOnce(new Error('timeout'));
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Browse' }));
+  expect(await screen.findByText('Could not load Fiction books.')).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'For you' }));
+  expect(await screen.findByText('Could not load recommendations.')).toBeTruthy();
+  expect(screen.queryByText(/0 recommendations/)).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
 });

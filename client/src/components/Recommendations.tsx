@@ -53,6 +53,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd, onOpenAc
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [offlineError, setOfflineError] = useState(false);
   const [fetchError, setFetchError] = useState(false);
+  const [searchError, setSearchError] = useState(false);
 
   // Discovery tab state
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('trending');
@@ -181,6 +182,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd, onOpenAc
   const handleSearch = useCallback((q: string) => {
     setSearchQuery(q);
     setSearchResults([]);
+    setSearchError(false);
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     // Invalidate any in-flight request: its results are already stale.
     const seq = ++searchSeqRef.current;
@@ -196,7 +198,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd, onOpenAc
       // novels. Pure-title searches rank the same either way.
       searchOpenLibrary(q, 8, 'q')
         .then(data => { if (seq === searchSeqRef.current) setSearchResults(data || []); })
-        .catch(() => { if (seq === searchSeqRef.current) setFetchError(true); })
+        .catch(() => { if (seq === searchSeqRef.current) setSearchError(true); })
         .finally(() => { if (seq === searchSeqRef.current) setSearchLoading(false); });
     }, 300);
   }, [isOnline]);
@@ -237,9 +239,10 @@ export default function Recommendations({ books, onAddBook, onQuickAdd, onOpenAc
     setGenreError(false); setGenreLoading(true);
     fetchSubject(selectedGenre, 24).then(d => { setGenreBooks(d.works); setGenreLoading(false); }).catch(() => { setGenreError(true); setGenreLoading(false); });
   };
-  const status = searchQuery ? (searchLoading ? 'Searching...' : `${searchResults.length} results for "${searchQuery}"`)
-    : activeTab === 'foryou' && preferences && !offlineError ? `${totalBooks} recommendations · based on your ${preferences.totalRated} rated books`
-    : offlineError ? 'Connect to the internet to discover books' : null;
+  const searching = searchQuery.length >= 3 && !offlineError;
+  const status = searching ? (searchLoading ? 'Searching...' : searchError ? null : `${searchResults.length} ${searchResults.length === 1 ? 'result' : 'results'} for "${searchQuery}"`)
+    : offlineError ? 'Connect to the internet to discover books'
+    : activeTab === 'foryou' && preferences && !fetchError ? `${totalBooks ? `${totalBooks} recommendations · based` : 'Based'} on your ${preferences.totalRated} rated books` : null;
 
   return (
     <div>
@@ -264,17 +267,18 @@ export default function Recommendations({ books, onAddBook, onQuickAdd, onOpenAc
 
         {status && <p className="ds-status">{status}</p>}
 
-        {(offlineError || fetchError) && (
+        {offlineError && (
           <div className="ds-message" role="alert">
-            {offlineError && <Icon name="offline" />}
-            <h2>{offlineError ? 'No internet connection' : 'Something went wrong'}</h2>
-            <p>{offlineError ? 'Discover requires an internet connection to search Open Library.' : 'Could not load recommendations. Please try again.'}</p>
+            <Icon name="offline" />
+            <h2>No internet connection</h2>
+            <p>Discover requires an internet connection to search Open Library.</p>
             <button type="button" className="btn-quiet"
               onClick={() => { if (!navigator.onLine) return; setOfflineError(false); setFetchError(false); if (preferences) buildSections(preferences); }}>
-              {offlineError ? 'Check connection' : 'Retry'}
+              Check connection
             </button>
           </div>
         )}
+        {searching && searchError && <LoadError text="Could not search Open Library." onRetry={() => handleSearch(searchQuery)} />}
 
         {filteredSearch.length > 0 && <Section title={`Search: "${searchQuery}"`} books={filteredSearch} {...cardProps} />}
 
@@ -307,6 +311,8 @@ export default function Recommendations({ books, onAddBook, onQuickAdd, onOpenAc
                 ))}
               </div>
             )}
+            {!searchQuery && activeFilter === 'all' && fetchError && !offlineError && preferences
+              && <LoadError text="Could not load recommendations." onRetry={() => { setFetchError(false); buildSections(preferences); }} />}
             {!searchQuery && activeFilter === 'all' && filteredSections.map(section => section.loading
               ? <div key={section.title}><SectionHeader title={section.title} /><Skeletons count={3} /></div>
               : <Section key={section.title} title={section.title} books={section.books} {...cardProps} />)}
@@ -325,7 +331,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 }
 
 function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
-  return <div className="ds-message"><p>{text}</p><button type="button" className="btn-quiet" onClick={onRetry}>Retry</button></div>;
+  return <div className="ds-message" role="alert"><p>{text}</p><button type="button" className="btn-quiet" onClick={onRetry}>Retry</button></div>;
 }
 
 function Skeletons({ count }: { count: number }) {
