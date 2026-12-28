@@ -40,7 +40,7 @@ interface BookFormData {
 }
 
 /** What was typed, handed out for a barcode scan and taken back as `initialData`. */
-export type BookFormDraft = Partial<BookFormData> & { seriesEdited?: boolean; genreEdited?: boolean };
+export type BookFormDraft = Partial<BookFormData> & { seriesEdited?: boolean; genreEdited?: boolean; typed?: string[] };
 
 type Format = 'paper' | 'ebook' | 'audio';
 const FORMATS: { key: Format; label: string }[] = [
@@ -121,9 +121,9 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
   const { suggestions, searching, error, searched, search } = useBookSearch();
 
   const selectionSeq = useRef(0);
-  /** Fields typed in since the last pick, which its late details must leave alone. */
-  const editedSincePick = useRef(new Set<string>());
-  const markEdited = (field: string) => { editedSincePick.current.add(field); };
+  /** Fields typed in since the last pick: its late details, or a scan that lacks them, must leave them alone. */
+  const typed = useRef(new Set(initialData?.typed));
+  const markEdited = (field: string) => { typed.current.add(field); };
   const genreEdited = useRef(!!initialData?.genreEdited);
 
   const fillSeries = (name?: string | null, index?: number | null) => {
@@ -150,7 +150,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
 
   const handleSelect = (result: BookResult) => {
     const seq = ++selectionSeq.current;
-    editedSincePick.current = new Set();
+    typed.current = new Set();
     genreEdited.current = false;
     // The pick replaces the last book whole, gaps included, so nothing of one book ends up on another.
     setTitle(result.title);
@@ -169,7 +169,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
     void completeBook(result).then(details => {
       if (seq !== selectionSeq.current) return;
       const fill = (field: string, value: string | number | null, set: (value: string) => void) => {
-        if (value != null && value !== '' && !editedSincePick.current.has(field)) set(String(value));
+        if (value != null && value !== '' && !typed.current.has(field)) set(String(value));
       };
       fill('author', details.author, setAuthor);
       fill('pages', details.pages, setPages);
@@ -212,6 +212,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
     tags: cleanTags([...tags, tagDraft]).slice(0, MAX_TAGS),
     seriesEdited: seriesEdited.current,
     genreEdited: genreEdited.current,
+    typed: [...typed.current],
   }); };
 
   const id = useId();
@@ -459,21 +460,27 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
               setIsbnError(null);
               if (!/^(?:\d{9}[\dXx]|\d{13})$/.test(isbn.replace(/[\s-]/g, ''))) { setIsbnError('Enter a 10 or 13 digit ISBN'); return; }
               setIsbnLoading(true);
+              // This can take seconds: what was typed meanwhile stays, and a book picked meanwhile (a new set) wins.
+              const typedThen = typed.current;
+              const ifEmpty = (found: string | null) => (now: string) => now.trim() ? now : found ?? '';
+              const ifUnchanged = (before: string, found: string) => (now: string) => now === before ? found : now;
               try {
                 const result = await lookupISBN(isbn.trim());
+                if (typed.current !== typedThen) return;
                 if (!result) { setIsbnError('ISBN not found'); return; }
                 selectionSeq.current++;
-                setPages(result.pages?.toString() ?? '');
+                ['pages', 'language', 'isbn'].forEach(field => typed.current.delete(field));
+                setPages(ifUnchanged(pages, result.pages?.toString() ?? ''));
                 setCoverUrl(result.coverUrl ?? '');
-                setLanguage(result.language ?? '');
-                if (!genre.trim()) setGenre(result.genre ?? '');
-                if (!description.trim()) setDescription(result.description ?? '');
-                if (!title.trim()) setTitle(result.title);
-                if (!author.trim()) setAuthor(result.author);
+                setLanguage(ifUnchanged(language, result.language ?? ''));
+                setGenre(ifEmpty(result.genre));
+                setDescription(ifEmpty(result.description));
+                setTitle(ifEmpty(result.title));
+                setAuthor(ifEmpty(result.author));
                 setWorkKey(result.key);
                 fillSeries(result.series, result.seriesIndex);
-                setIsbn(result.isbn ?? isbn.trim());
-              } catch (error) { setIsbnError(error instanceof Error ? error.message : 'ISBN lookup failed'); }
+                setIsbn(ifUnchanged(isbn, result.isbn ?? isbn.trim()));
+              } catch (error) { if (typed.current === typedThen) setIsbnError(error instanceof Error ? error.message : 'ISBN lookup failed'); }
               finally { setIsbnLoading(false); }
             }}>{isbnLoading ? 'Looking up...' : 'Fill from ISBN'}</button>
             {isbnError && <p className="bf-error" role="alert">{isbnError}</p>}

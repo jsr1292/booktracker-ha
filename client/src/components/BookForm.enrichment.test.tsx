@@ -4,6 +4,8 @@ import type { BookResult } from '../api/bookLookup';
 
 const completeBook = vi.hoisted(() => vi.fn());
 vi.mock('../lib/bookSources', () => ({ completeBook }));
+const lookupISBN = vi.hoisted(() => vi.fn());
+vi.mock('../api/bookLookup', () => ({ lookupISBN }));
 vi.mock('./TitleSearch', () => ({
   useBookSearch: () => ({ suggestions: [], searching: false, error: false, searched: false, search: vi.fn() }),
   TitleSearch: ({ value, onChange, onSelect }: { value: string; onChange: (v: string) => void; onSelect: (b: BookResult) => void }) => <>
@@ -110,4 +112,35 @@ test('saving while completion is pending submits the picked values and freezes l
   await act(async () => pending.resolve({ ...pick('Wrong'), pages: 999, description: 'Late' }));
   expect(value('Pages')).toBe('100');
   expect(onSave).toHaveBeenCalledTimes(1);
+});
+
+test.each(['typed', 'picked'])('a slow ISBN lookup leaves a book %s meanwhile alone', async how => {
+  const pending = deferred(); lookupISBN.mockReturnValue(pending.promise); completeBook.mockResolvedValue(pick('First'));
+  render(<BookForm onSave={vi.fn()} onCancel={vi.fn()} />); more();
+  fireEvent.change(screen.getByLabelText('ISBN'), { target: { value: '9780306406157' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from ISBN' }));
+  if (how === 'picked') fireEvent.click(screen.getByRole('button', { name: 'Pick first' }));
+  else for (const [label, typed] of [['Title', 'My title'], [/^Author/, 'My author'], ['Pages', '222'], ['Genre', 'My genre'], ['Language', 'Spanish']] as const) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value: typed } });
+  }
+  await act(async () => pending.resolve({ ...pick('Looked up'), author: 'Other', pages: 300, genre: 'Fantasy', language: 'English' }));
+  const seen = [value('Title'), (screen.getByLabelText(/^Author/) as HTMLInputElement).value, value('Pages'), value('Genre'), value('Language')];
+  expect(seen).toEqual(how === 'picked' ? ['First', 'Writer', '100', '', ''] : ['My title', 'My author', '222', 'My genre', 'Spanish']);
+});
+
+test('a scan draft says which details were typed, not looked up', async () => {
+  completeBook.mockResolvedValue({ ...pick('First'), genre: 'Fantasy', language: 'Spanish' });
+  const onScan = vi.fn();
+  render(<BookForm onSave={vi.fn()} onCancel={vi.fn()} onScan={onScan} initialData={{ typed: ['language'] }} />);
+  const typedAtScan = () => { fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' })); return onScan.mock.lastCall![0].typed; };
+  expect(typedAtScan()).toEqual(['language']);
+  fireEvent.click(screen.getByRole('button', { name: 'Pick first' }));
+  await act(async () => {});
+  fireEvent.change(screen.getByLabelText('Pages'), { target: { value: '222' } });
+  expect(typedAtScan()).toEqual(['pages']);
+  more();
+  lookupISBN.mockResolvedValue({ ...pick('First'), pages: 300 });
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from ISBN' }));
+  await waitFor(() => expect(value('Pages')).toBe('300'));
+  expect(typedAtScan()).toEqual([]);
 });

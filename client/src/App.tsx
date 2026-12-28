@@ -467,9 +467,11 @@ export default function App() {
           series: result.series ?? null,
           series_index: result.seriesIndex ?? null,
         };
-        // What was typed before scanning stays, unless the scan knows better.
+        // What was typed before scanning stays, unless the scan knows better. What a lookup filled in was another book's.
         setInitialFormData(draft => {
-          const merged: BookFormDraft = { ...draft, ...Object.fromEntries(Object.entries(found).filter(([, value]) => value)) };
+          const kept = Object.entries(draft ?? {}).filter(([key]) => !(key in found) || draft?.typed?.includes(key));
+          const merged: BookFormDraft = { ...Object.fromEntries(kept), ...Object.fromEntries(Object.entries(found).filter(([, value]) => value)) };
+          merged.typed = draft?.typed?.filter(key => key === 'genre' ? draft.genreEdited : !found[key as keyof typeof found]);
           if (draft?.seriesEdited) { merged.series = draft.series; merged.series_index = draft.series_index; }
           if (draft?.genreEdited && draft.genre) merged.genre = draft.genre;
           return merged;
