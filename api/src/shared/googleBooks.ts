@@ -52,7 +52,7 @@ export function parseVolume(item: unknown): GoogleBook | null {
   const authors = Array.isArray(info.authors) ? info.authors.map(sanitize).filter(Boolean) : [];
   if (!title || !authors.length) return null;
   const images = info.imageLinks && typeof info.imageLinks === 'object' ? info.imageLinks as Record<string, unknown> : {};
-  const language = typeof info.language === 'string' && /^[a-z]{2}$/i.test(info.language) ? info.language.toLowerCase() : null;
+  const language = typeof info.language === 'string' && /^[a-z]{2}(-|$)/i.test(info.language) ? info.language.slice(0, 2).toLowerCase() : null;
   return {
     title,
     author: authors.join(', '),

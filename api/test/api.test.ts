@@ -89,7 +89,7 @@ test('lookup CSP permits Apple artwork and direct Apple and BNE requests', async
   } finally { await local.stop(); }
 });
 
-test('add-on offers Google key and country settings and exports them at startup', () => {
+test('add-on config has the Google key and country settings, and its start script mentions both', () => {
   const config = JSON.parse(readFileSync(join(process.cwd(), '../addon/config.json'), 'utf8'));
   assert.equal(config.options.google_books_key, '');
   assert.equal(config.options.book_store_country, 'es');

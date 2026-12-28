@@ -22,6 +22,8 @@ test('parseVolume sanitizes text and cover and retains absent fields as null', (
   const missing = parseVolume(volume({ pageCount: undefined, language: undefined, imageLinks: undefined }));
   assert.equal(missing?.pages, null);
   assert.equal(missing?.language, null);
+  assert.equal(parseVolume(volume({ language: 'pt-BR' }))?.language, 'pt');
+  assert.equal(parseVolume(volume({ language: 'english' }))?.language, null);
   assert.equal(missing?.coverUrl, null);
   assert.equal(parseVolume(volume({ authors: [] })), null);
   assert.equal(parseVolume(volume({ title: '' })), null);
