@@ -99,7 +99,7 @@ test.each(['google', 'openLibrary', 'bne', 'apple'] as const)('a failing %s does
   expect(await sources.lookupByIsbn('0306406152')).not.toBeNull();
 });
 
-test.each(['google', 'openLibrary', 'bne', 'apple'] as const)('a hanging %s times out alone at five seconds', async name => {
+test.each([['google', 5000], ['openLibrary', 10000], ['bne', 5000], ['apple', 5000]] as const)('a hanging %s times out alone after %i ms', async (name, limit) => {
   vi.useFakeTimers(); const never = new Promise<never>(() => {});
   if (name === 'google') vi.mocked(auth.fetchGoogleIsbn).mockReturnValue(never);
   if (name === 'openLibrary') vi.mocked(ol.lookupIsbn).mockReturnValue(never);
@@ -109,16 +109,29 @@ test.each(['google', 'openLibrary', 'bne', 'apple'] as const)('a hanging %s time
   }
   if (name === 'apple') vi.mocked(apple.findApple).mockReturnValue(never);
   const pending = sources.lookupByIsbn('0306406152');
-  await vi.advanceTimersByTimeAsync(5000);
+  await vi.advanceTimersByTimeAsync(limit);
   expect(await pending).not.toBeNull();
 });
 
-test('all identifying sources failing throws; an answered miss means null', async () => {
+test('Open Library gets longer, since one scan there takes 3 to 5 seconds', async () => {
+  vi.useFakeTimers();
+  vi.mocked(auth.fetchLookupConfig).mockResolvedValue({ google: false, country: 'es' });
+  vi.mocked(ol.lookupIsbn).mockReturnValue(new Promise(resolve => setTimeout(() => resolve(olBook), 8000)));
+  const pending = sources.lookupByIsbn('0306406152');
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(await pending).toMatchObject({ source: 'openLibrary', key: olBook.workKey });
+});
+
+test('a scan only says "not found" when every source asked has answered', async () => {
   vi.mocked(auth.fetchGoogleIsbn).mockRejectedValue(new Error('offline'));
   vi.mocked(ol.lookupIsbn).mockRejectedValue(new Error('offline'));
   vi.mocked(bne.lookupBne).mockRejectedValue(new Error('offline'));
   await expect(sources.lookupByIsbn('0306406152')).rejects.toThrow();
   vi.mocked(bne.lookupBne).mockResolvedValue(null);
+  await expect(sources.lookupByIsbn('0306406152')).rejects.toThrow();
+  vi.mocked(auth.fetchGoogleIsbn).mockResolvedValue({ book: null });
+  await expect(sources.lookupByIsbn('0306406152')).rejects.toThrow();
+  vi.mocked(ol.lookupIsbn).mockResolvedValue(null);
   expect(await sources.lookupByIsbn('0306406152')).toBeNull();
   expect(apple.findApple).not.toHaveBeenCalled();
 });
@@ -163,12 +176,14 @@ test('search falls through empty Apple results to Google', async () => {
   expect(ol.searchOpenLibrary).not.toHaveBeenCalled();
 });
 
-test('search distinguishes no matches from total failure', async () => {
+test('search only says "no matches" when every source asked has answered', async () => {
   vi.mocked(apple.searchApple).mockRejectedValue(new Error('offline'));
   vi.mocked(auth.fetchGoogleSearch).mockRejectedValue(new Error('offline'));
   vi.mocked(ol.searchOpenLibrary).mockRejectedValue(new Error('offline'));
   await expect(sources.searchByTitle('Reina roja')).rejects.toThrow();
   vi.mocked(ol.searchOpenLibrary).mockResolvedValue([]);
+  await expect(sources.searchByTitle('Reina roja')).rejects.toThrow();
+  vi.mocked(apple.searchApple).mockResolvedValue([]); vi.mocked(auth.fetchGoogleSearch).mockResolvedValue({ books: [] });
   expect(await sources.searchByTitle('Reina roja')).toEqual([]);
 });
 
@@ -180,14 +195,16 @@ test('search excludes unrequested supplements from every provider', async () => 
 });
 
 test.each(['google', 'openLibrary', 'apple'])('a slow search source %s is bounded', async name => {
+  const limit = name === 'openLibrary' ? 10000 : 5000;
   vi.useFakeTimers(); const never = new Promise<never>(() => {});
   vi.mocked(apple.searchApple).mockResolvedValue([]); vi.mocked(auth.fetchGoogleSearch).mockResolvedValue({ books: [] });
   if (name === 'apple') vi.mocked(apple.searchApple).mockReturnValue(never);
   if (name === 'google') vi.mocked(auth.fetchGoogleSearch).mockReturnValue(never);
   if (name === 'openLibrary') vi.mocked(ol.searchOpenLibrary).mockReturnValue(never);
-  const pending = sources.searchByTitle('Reina roja');
-  await vi.advanceTimersByTimeAsync(5000);
-  expect(await pending).toHaveLength(name === 'openLibrary' ? 0 : 1);
+  const pending = sources.searchByTitle('Reina roja').catch(() => 'failed');
+  await vi.advanceTimersByTimeAsync(limit);
+  if (name === 'openLibrary') expect(await pending).toBe('failed');
+  else expect(await pending).toHaveLength(1);
 });
 
 test('completion applies field priorities, preserves pick identity and never mutates the pick', async () => {
@@ -271,7 +288,7 @@ test('completion never rejects, even when all sources hang', async () => {
   vi.mocked(ol.searchOpenLibrary).mockReturnValue(never); vi.mocked(auth.fetchGoogleSearch).mockReturnValue(never);
   vi.mocked(apple.findApple).mockReturnValue(never);
   const picked = pick({ source: 'bne' }); const pending = sources.completeBook(picked);
-  await vi.advanceTimersByTimeAsync(5000);
+  await vi.advanceTimersByTimeAsync(10000);
   expect(await pending).toEqual(picked);
 });
 

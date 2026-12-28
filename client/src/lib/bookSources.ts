@@ -18,8 +18,11 @@ export const ORDER = {
 type Candidates = Partial<Record<BookSource, BookResult | null>>;
 type Answer<T> = { answered: true; value: T } | { answered: false; value: null };
 
-async function ask<T>(request: () => Promise<T>): Promise<Answer<T>> {
-  try { return { answered: true, value: await withSourceTimeout(request) }; }
+// One scan takes Open Library 3 to 5 seconds (three requests), so the usual limit would cut it off.
+const OPEN_LIBRARY_MS = 10_000;
+
+async function ask<T>(request: () => Promise<T>, ms?: number): Promise<Answer<T>> {
+  try { return { answered: true, value: await withSourceTimeout(request, ms) }; }
   catch { return { answered: false, value: null }; }
 }
 
@@ -82,7 +85,7 @@ export async function lookupByIsbn(isbn: string): Promise<BookResult | null> {
     ask(async () => {
       const book = await ol.lookupIsbn(normalized);
       return book ? { ...book, source: 'openLibrary' as const, key: book.workKey, isbn: normalized } : null;
-    }),
+    }, OPEN_LIBRARY_MS),
   ]);
   const candidates: Candidates = { google: google.value, openLibrary: openLibrary.value };
   let identity: BookResult | null | undefined = ORDER.scan.map(source => candidates[source]).find(book => book != null);
@@ -97,7 +100,8 @@ export async function lookupByIsbn(isbn: string): Promise<BookResult | null> {
     identity ??= candidates.bne;
   }
   if (!identity) {
-    if (!google.answered && !openLibrary.answered && !bneAnswered) throw new Error('Could not look up this book right now');
+    // A source that didn't answer might have it, so that isn't "not found".
+    if ((config.google && !google.answered) || !openLibrary.answered || !bneAnswered) throw new Error('Could not look up this book right now');
     return null;
   }
   const author = ORDER.scan.map(source => candidates[source]).find(hasAuthor)?.author;
@@ -118,15 +122,15 @@ export async function searchByTitle(query: string): Promise<BookResult[]> {
     google: () => searchGoogle(trimmed),
     openLibrary: async () => (await ol.searchOpenLibrary(trimmed, 6, 'q')).map(fromOl),
   };
-  let answered = false;
+  let failed = false;
   for (const source of ORDER.search) {
     if (source === 'google' && !config.google) continue;
-    const result = await ask(searches[source]);
-    answered ||= result.answered;
+    const result = await ask(searches[source], source === 'openLibrary' ? OPEN_LIBRARY_MS : undefined);
+    failed ||= !result.answered;
     const books = result.value?.filter(book => !isUnrequestedSupplement(book.title, trimmed)) ?? [];
     if (books.length) return books.slice(0, 6);
   }
-  if (!answered) throw new Error('Could not search for books right now');
+  if (failed) throw new Error('Could not search for books right now');
   return [];
 }
 
@@ -141,7 +145,7 @@ export async function completeBook(picked: BookResult): Promise<BookResult> {
         const details = hit.key ? await ol.fetchWorkDetails(hit.key).catch(() => null) : null;
         return { ...fromOl(hit), description: details?.description ?? hit.description, genre: details?.genre ?? hit.genre,
           series: details?.series ?? null, seriesIndex: details?.seriesIndex ?? null };
-      }),
+      }, OPEN_LIBRARY_MS),
       config.google ? ask(async () => (await searchGoogle(query)).find(book => sameBook(picked, book)) ?? null)
         : Promise.resolve({ answered: false, value: null } as const),
       picked.source !== 'apple' ? ask(async () => {

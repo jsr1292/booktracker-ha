@@ -27,8 +27,8 @@
 ## Global constraints
 - Without a Google key everything else works, with no error shown.
 - The key never reaches the client, a URL, a log line or an error message. Send it in the `X-goog-api-key` header.
-- Every source has a 5 s limit. A slow or failing source counts as "no answer" and never fails the whole lookup.
-- `null` means "nobody has this book"; throw only when every identifying source failed to answer.
+- Every source has a 5 s limit, Open Library 10 s (measured: one scan there takes 3–5 s). A slow or failing source counts as "no answer" and never fails the whole lookup.
+- `null` or `[]` means every source asked has answered and none has it. If one failed and none has it, throw: the book may well exist.
 - Tests never touch the network. Write the failing test first. Commit messages carry no AI attribution. Don't push.
 
 ## Review focus
@@ -108,7 +108,7 @@ export async function completeBook(picked: BookResult): Promise<BookResult>     
 ```
 - `lookupISBN` and `searchBooks` in `bookLookup.ts` keep their names and call these. `BookResult` gains `source: 'google' | 'openLibrary' | 'bne' | 'apple'`.
 - `lookupByIsbn`: Google and Open Library together; BNE when neither has the book, or when pages are still missing; then `findApple` with the title and author found. Series and `key` come from Open Library.
-- `searchByTitle`: the first source in `ORDER.search` that answers with something. Empty only if one answered and none had matches; throws if all failed.
+- `searchByTitle`: the first source in `ORDER.search` that answers with something. Empty only if all answered and none had matches; throws if one failed.
 - `completeBook`: Open Library by title and author (for key, cover, pages, genre, description, series), Google by title and author (pages, language, description), Apple if the pick didn't come from it. Each match must pass `sameBook`. Never rejects.
 - `GET /api/lookup/config` once per session. If it fails, act as `{ google: false, country: 'es' }` and ask again next time.
 - Google categories go through `pickGenre`; its language codes map to the names in the form's list.

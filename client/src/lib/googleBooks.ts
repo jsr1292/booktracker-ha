@@ -17,11 +17,11 @@ export interface GoogleBook {
 export interface LookupConfig { google: boolean; country: string }
 
 /** The budget includes response bodies and multi-request source lookups. */
-export async function withSourceTimeout<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export async function withSourceTimeout<T>(request: (signal: AbortSignal) => Promise<T>, ms = 5000): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => { reject(new Error('Book source timeout')); controller.abort(); }, 5000);
+    timer = setTimeout(() => { reject(new Error('Book source timeout')); controller.abort(); }, ms);
   });
   try { return await Promise.race([deadline, request(controller.signal)]); }
   finally { clearTimeout(timer!); }
