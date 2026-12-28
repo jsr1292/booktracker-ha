@@ -38,6 +38,14 @@ test('two different subtitles are two books, but one missing subtitle is not a d
   expect(sameBook(harari, { ...harari, title: 'Sapiens: A Brief History of Humankind' })).toBe(true);
 });
 
+test('two volume numbers in brackets are two books', () => {
+  const saga = (title: string) => ({ title, author: 'Brian K. Vaughan' });
+  expect(sameBook(saga('Saga (Volume 1)'), saga('Saga (Volume 2)'))).toBe(false);
+  expect(sameBook(saga('Saga (Volume 1)'), saga('Saga (1)'))).toBe(true);
+  expect(sameBook(saga('Saga (Volume 1)'), saga('Saga (2012 edition)'))).toBe(true);
+  expect(sameBook(saga('Saga (Volume 1)'), saga('Saga'))).toBe(true);
+});
+
 test('a shared surname is not enough when both first names are known', () => {
   expect(sameBook({ title: 'Dune', author: 'Frank Herbert' }, { title: 'Dune: House Atreides', author: 'Brian Herbert & Kevin J. Anderson' })).toBe(false);
   expect(sameBook({ title: 'Good Omens', author: 'Neil Gaiman & Terry Pratchett' }, { title: 'Good Omens', author: 'Terry Pratchett' })).toBe(true);

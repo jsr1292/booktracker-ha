@@ -170,6 +170,20 @@ test('a second scan takes nothing from the first, not even in place of something
   }
 });
 
+test('a genre typed and cleared does not hold on to the genre of the first of two scans', async () => {
+  const book = { author: 'Writer', pages: null, language: null, description: null, coverUrl: null, isbn: '9780141439587', key: null };
+  mocks.lookupISBN.mockResolvedValueOnce({ ...book, title: 'First', genre: 'Fantasy' }).mockResolvedValueOnce({ ...book, title: 'Second', genre: 'History' });
+  await openApp();
+  fireEvent.click(screen.getByTitle('Add book'));
+  for (const genre of ['Mystery', '']) fireEvent.change(await screen.findByLabelText('Genre'), { target: { value: genre } });
+  for (const [title, genre] of [['First', 'Fantasy'], ['Second', 'History']]) {
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Detect' }));
+    await screen.findByDisplayValue(title);
+    expect((screen.getByLabelText('Genre') as HTMLInputElement).value).toBe(genre);
+  }
+});
+
 test('a book removed by sync closes its full page', async () => {
   await openApp();
   fireEvent.click(screen.getByRole('button', { name: 'Open book' }));

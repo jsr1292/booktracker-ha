@@ -31,6 +31,11 @@ export function sharesAuthor(a: string, b: string): boolean {
   return shared.size > 1 || (shared.size === 1 && Math.min(first.length, second.length) === 1);
 }
 
+/** The number in a tail such as "(Volume 2)"; years are not volumes. */
+function volume(title: string): string | undefined {
+  return title.match(/\(([^)]*)\)\s*$/)?.[1].match(/\b\d{1,3}\b/)?.[0];
+}
+
 export function sameBook(a: { title: string; author: string }, b: { title: string; author: string }): boolean {
   const title = normalizeTitle(a.title);
   if (!title || title !== normalizeTitle(b.title)
@@ -38,6 +43,8 @@ export function sameBook(a: { title: string; author: string }, b: { title: strin
   // A source may leave the subtitle out, but two different ones are two books of a series ("Star Wars: ...").
   const [first, second] = [fullTitle(a.title), fullTitle(b.title)];
   if (first !== second && first !== title && second !== title) return false;
+  const [one, other] = [volume(a.title), volume(b.title)];
+  if (one && other && Number(one) !== Number(other)) return false;
   return sharesAuthor(a.author, b.author);
 }
 
