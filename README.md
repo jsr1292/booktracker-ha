@@ -44,7 +44,7 @@ Unlock milestones as you read:
 ### 🔍 Discover
 - Personalized recommendations based on your reading history
 - Trending books, genre exploration, author-based suggestions
-- Powered by Open Library and Google Books
+- Discover uses Open Library; book lookup also uses Apple Books, Google Books and the Biblioteca Nacional de España (BNE). Google Books needs an optional API key.
 
 ### 📅 Reading Timeline
 - Visual timeline of your reading journey grouped by month
@@ -103,6 +103,8 @@ Unlock milestones as you read:
 |--------|------|---------|-------------|
 | `registration_enabled` | bool | `false` | Allow public user registration |
 | `admin_key` | string | `""` | Secret key for admin user creation |
+| `google_books_key` | password | `""` | Optional Google Books API key |
+| `book_store_country` | two-letter code | `es` | Apple Books store country |
 
 ### Creating Users
 
@@ -125,7 +127,7 @@ Set `admin_key` in the addon configuration first.
 - **Database:** SQLite (persistent via HA `/data` volume)
 - **Build:** Multi-arch Docker images (amd64, arm64, arm/v7)
 - **Scanning:** @ericblade/quagga2 (bundled, no CDN)
-- **Book data:** Open Library API + Google Books API
+- **Book data:** Open Library, Apple Books, Google Books (optional API key), and Biblioteca Nacional de España (BNE)
 
 ---
 

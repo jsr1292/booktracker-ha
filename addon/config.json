@@ -25,11 +25,15 @@
   "options": {
     "registration_enabled": false,
     "admin_key": "",
+    "google_books_key": "",
+    "book_store_country": "es",
     "users": []
   },
   "schema": {
     "registration_enabled": "bool",
     "admin_key": "str?",
+    "google_books_key": "password?",
+    "book_store_country": "match(^[a-z]{2}$)?",
     "users": [
       {
         "username": "str",
