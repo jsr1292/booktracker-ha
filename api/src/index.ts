@@ -14,6 +14,7 @@ import { requireAuth, signToken, initAuth, setAuthDb, type AuthRequest } from '.
 import { sanitize, safePages, safeDate, safeDaysBetween, safeIsbn, safeWorkKey, safeCurrentPage, VALID_STATUSES, MAX_NOTES } from './shared/validation.js';
 import { createLoginThrottle } from './shared/loginThrottle.js';
 import { computeAchievements, type AchievementStats } from './shared/achievements.js';
+import { createGoogleBooks } from './shared/googleBooks.js';
 
 function cleanFormat(value: unknown): 'paper' | 'ebook' | 'audio' | null {
   return value === 'paper' || value === 'ebook' || value === 'audio' ? value : null;
@@ -201,6 +202,40 @@ const authLimiter = rateLimit({
 // ── Registration config ──────────────────────────────────────────────────
 const REGISTRATION_ENABLED = process.env.REGISTRATION_ENABLED === 'true';
 const ADMIN_KEY = process.env.ADMIN_KEY || null; // Secret key for admin endpoints
+const GOOGLE_BOOKS_KEY = (process.env.GOOGLE_BOOKS_KEY || '').trim();
+const BOOK_STORE_COUNTRY = /^[a-z]{2}$/i.test(process.env.BOOK_STORE_COUNTRY ?? '')
+  ? process.env.BOOK_STORE_COUNTRY!.toLowerCase() : 'es';
+const googleBooks = GOOGLE_BOOKS_KEY ? createGoogleBooks({ key: GOOGLE_BOOKS_KEY, country: BOOK_STORE_COUNTRY,
+  baseUrl: process.env.GOOGLE_BOOKS_URL }) : null;
+const googleLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+
+// Says why in the add-on log (a refused key answers 400 or 403). The key itself is only ever in a header.
+function googleFailed(res: Response, err: unknown): void {
+  console.warn('[google books]', err instanceof Error && /^Google Books/.test(err.message) ? err.message : 'request failed');
+  res.status(502).json({ error: 'Google Books did not answer' });
+}
+
+app.get('/api/lookup/config', requireAuth, (_req: Request, res: Response) => {
+  res.json({ google: !!googleBooks, country: BOOK_STORE_COUNTRY });
+});
+
+app.get('/api/lookup/google/isbn/:isbn', requireAuth, googleLimiter, async (req: Request, res: Response) => {
+  const isbn = safeIsbn(req.params.isbn);
+  if (!isbn) { res.status(400).json({ error: 'Invalid ISBN' }); return; }
+  if (!googleBooks) { res.status(503).json({ error: 'Google Books is not set up' }); return; }
+  try { res.json({ book: await googleBooks.byIsbn(isbn) }); }
+  catch (err) { googleFailed(res, err); }
+});
+
+app.get('/api/lookup/google/search', requireAuth, googleLimiter, async (req: Request, res: Response) => {
+  const q = req.query.q;
+  if (typeof q !== 'string' || q.trim().length < 3 || q.trim().length > 200) {
+    res.status(400).json({ error: 'Search must be 3–200 characters' }); return;
+  }
+  if (!googleBooks) { res.status(503).json({ error: 'Google Books is not set up' }); return; }
+  try { res.json({ books: await googleBooks.search(q.trim()) }); }
+  catch (err) { googleFailed(res, err); }
+});
 
 app.get('/api/auth/config', (_req: Request, res: Response) => {
   res.json({ registrationEnabled: REGISTRATION_ENABLED });
@@ -834,9 +869,9 @@ function serveWithNonce(distPath: string): void {
       // props, which render as style="" attributes. Removing it needs all inline styles
       // refactored to CSS classes. Style-only injection is low risk given the nonce'd script-src.
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "img-src 'self' data: https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://*.archive.org https://books.google.com https://books.google.com/books https://images-na.ssl-images-amazon.com",
+      "img-src 'self' data: https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://*.archive.org https://books.google.com https://books.google.com/books https://images-na.ssl-images-amazon.com https://*.mzstatic.com",
       "font-src 'self' https://fonts.gstatic.com",
-      "connect-src 'self' https://openlibrary.org",
+      "connect-src 'self' https://openlibrary.org https://itunes.apple.com https://catalogo.bne.es",
       "frame-ancestors 'none'",
     ].join('; ');
     res.setHeader('Content-Security-Policy', CSP);
