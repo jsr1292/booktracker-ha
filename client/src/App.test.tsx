@@ -205,3 +205,55 @@ test('signing in shows the placeholder until the books have synced', async () =>
   await act(async () => arrive());
   expect(screen.getByRole('button', { name: 'Open book' })).toBeTruthy();
 });
+
+test('Back still asks about typed text after a trip to the scanner, but not about a scan alone', async () => {
+  mocks.lookupISBN.mockResolvedValue({ title: 'Emma', author: 'Jane Austen', key: '/works/OL1W' });
+  await openApp();
+  const back = () => act(async () => { window.dispatchEvent(new PopStateEvent('popstate', { state: { overlay: 0 } })); });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  fireEvent.click(screen.getByTitle('Add book'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Scan barcode' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Detect' }));
+  await screen.findByDisplayValue('Emma');
+  await back();
+  expect(confirm).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByTitle('Add book'));
+  fireEvent.change(await screen.findByLabelText('Author *'), { target: { value: 'Jane Austen' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel scan' }));
+  await screen.findByDisplayValue('Jane Austen');
+  await back();
+  expect(confirm).toHaveBeenCalledOnce();
+
+  // The next form starts clean.
+  fireEvent.click(screen.getByTitle('Add book'));
+  await screen.findByRole('dialog', { name: 'Add book' });
+  await back();
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('dialog', { name: 'Add book' })).toBeNull();
+});
+
+test('a book tapped while another slides away stays open', async () => {
+  books = [...books, { ...books[0], id: 2, title: 'The other' }];
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Open book' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'The shelf' })).getByRole('button', { name: 'Back' }));
+  act(() => mocks.dashboard.onBookClick(books[1]));
+  await act(() => new Promise(resolve => setTimeout(resolve, 350)));
+  expect(screen.getByRole('dialog', { name: 'The other' })).toBeTruthy();
+});
+
+test('a saved page shows at once, without waiting for the refresh, and Undo of a finish keeps it', async () => {
+  await openApp();
+  let refresh = () => {};
+  mocks.getBooks.mockImplementation(() => new Promise(resolve => { refresh = () => resolve(books); }));
+  await act(async () => { await Promise.race([mocks.dashboard.onSaveProgress(mocks.dashboard.books[0], 160), new Promise(resolve => setTimeout(resolve, 200))]); });
+  expect(mocks.dashboard.books[0].current_page).toBe(160);
+  expect(screen.getByText('Page 160')).toBeTruthy();
+  await act(async () => { await mocks.dashboard.onFinishBook(mocks.dashboard.books[0]); });
+  await act(async () => { fireEvent.click(within(screen.getByText('Finished The shelf').parentElement!).getByRole('button', { name: 'Undo' })); });
+  expect(mocks.updateBook).toHaveBeenLastCalledWith(1, { status: 'reading', date_finished: '2025-03-04', current_page: 160 });
+  await act(async () => refresh());
+  expect(mocks.dashboard.books[0]).toMatchObject({ current_page: 160, status: 'reading' });
+});

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import React, { useState, useEffect, useLayoutEffect, useCallback, lazy, Suspense, useRef, type ReactNode } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, lazy, Suspense, useRef, type MutableRefObject, type ReactNode } from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
 import type { Book } from './types';
 import { getBooks, createBook, updateBook, deleteBook, getStats, exportBooks, importBooks } from './lib/db';
@@ -92,9 +92,8 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 }
 
 /** The add/edit form's layer. Focus stays inside. Escape does nothing and Back asks first, so typed text isn't lost. */
-function FormSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+function FormSheet({ label, typed, onClose, children }: { label: string; typed: MutableRefObject<boolean>; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const typed = useRef(false);
   const latestClose = useRef(onClose);
   latestClose.current = onClose;
   useDialogFocus(ref, () => {}, 220);
@@ -108,7 +107,7 @@ function FormSheet({ label, onClose, children }: { label: string; onClose: () =>
     };
     register();
     return () => release();
-  }, []);
+  }, [typed]);
   return <div ref={ref} tabIndex={-1} className="modal-overlay book-form-overlay" role="dialog" aria-modal="true" aria-label={label}
     onChange={() => { typed.current = true; }}>{children}</div>;
 }
@@ -146,6 +145,8 @@ export default function App() {
   const [initialFormData, setInitialFormData] = useState<BookFormDraft | undefined>(undefined);
   const [initialFormSource, setInitialFormSource] = useState<'scan' | 'recommendation' | null>(null);
   const [formNotice, setFormNotice] = useState<string | null>(null);
+  // Kept here because the form closes for a scan and comes back with what was typed.
+  const formTyped = useRef(false);
   const [showScanner, setShowScanner] = useState(false);
   const [scanLoading, setScanLoading] = useState(false);
   const [detailBookId, setDetailBookId] = useState<number | null>(null);
@@ -208,8 +209,9 @@ export default function App() {
     }
   }, []);
 
+  const applyBook = useCallback((saved: Book) => setBooks(all => all.map(b => b.id === saved.id ? saved : b)), []);
   const { saveProgress, finishBook, startReading } = useBookActions({
-    refreshBooks: fetchBooks, refreshStats: fetchStats, show: showToast, dismiss: dismissToast, reportError,
+    applyBook, refreshBooks: fetchBooks, refreshStats: fetchStats, show: showToast, dismiss: dismissToast, reportError,
   });
 
   // A finished sync may have brought in changes from another device: show them.
@@ -410,6 +412,7 @@ export default function App() {
   };
 
   const handleAddBook = () => {
+    formTyped.current = false;
     setEditingBook(undefined);
     setInitialFormData(undefined);
     setInitialFormSource(null);
@@ -418,6 +421,7 @@ export default function App() {
   };
 
   const handleRecommendationAdd = (data: Partial<Book>) => {
+    formTyped.current = false;
     setEditingBook(undefined);
     setInitialFormData({ ...data, author: data.author ?? '' });
     setInitialFormSource('recommendation');
@@ -433,6 +437,7 @@ export default function App() {
   };
 
   const handleEditBook = (book: Book) => {
+    formTyped.current = false;
     setEditingBook(book);
     setInitialFormData(undefined);
     setInitialFormSource(null);
@@ -583,7 +588,7 @@ export default function App() {
       {showForm && createPortal(
         <ErrorBoundary>
         <Suspense fallback={<ModalLoader />}>
-          <FormSheet label={editingBook ? 'Edit book' : 'Add book'} onClose={closeForm}>
+          <FormSheet label={editingBook ? 'Edit book' : 'Add book'} typed={formTyped} onClose={closeForm}>
             <div className="modal-box book-form-box">
               <div className="modal-header book-form-header">
                 <button type="button" className="book-form-cancel" onClick={closeForm}>Cancel</button>
@@ -609,7 +614,8 @@ export default function App() {
         </ErrorBoundary>, document.body
       )}
 
-      <PushScreen open={!!detailBook} onClose={() => setDetailBookId(null)} label={detailBook?.title ?? 'Book'}>
+      {/* One page per book: a tap on another while this one slides away must not close the new one. */}
+      <PushScreen key={detailBookId} open={!!detailBook} onClose={() => setDetailBookId(null)} label={detailBook?.title ?? 'Book'}>
         {detailBook && <BookPage book={detailBook} openLibraryKey={detailBook.openlibrary_key ?? undefined}
           onSaveProgress={page => saveProgress(detailBook, page)} onMarkFinished={() => finishBook(detailBook)}
           onStartReading={() => startReading(detailBook)}

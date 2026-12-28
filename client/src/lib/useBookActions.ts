@@ -4,7 +4,9 @@ import { onBookChange } from './sync';
 import { localDateISO } from './utils';
 import type { AppToast } from './useToasts';
 
-export default function useBookActions({ refreshBooks, refreshStats, show, dismiss, reportError }: {
+export default function useBookActions({ applyBook, refreshBooks, refreshStats, show, dismiss, reportError }: {
+  /** Puts one saved book on screen. */
+  applyBook: (book: Book) => void;
   refreshBooks: () => Promise<void>;
   refreshStats: () => Promise<void>;
   show: (toast: AppToast) => void;
@@ -14,10 +16,11 @@ export default function useBookActions({ refreshBooks, refreshStats, show, dismi
   // Failures reject to the caller, which shows the reason next to the control that was used.
   async function save(book: Book, patch: Partial<Book>, stats = false) {
     if (book.id == null) throw new Error('Book no longer exists');
-    await updateBook(book.id, patch);
+    applyBook(await updateBook(book.id, patch));
     onBookChange();
-    await refreshBooks();
-    if (stats) await refreshStats();
+    // The saved book is on screen already; the rest catches up behind it. Both report their own errors.
+    void refreshBooks();
+    if (stats) void refreshStats();
   }
 
   function undo(id: 'progress' | 'finish', book: Book, patch: Partial<Book>, stats = false) {

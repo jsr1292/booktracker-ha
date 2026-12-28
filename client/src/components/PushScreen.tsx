@@ -24,17 +24,25 @@ export function useDialogFocus(ref: RefObject<HTMLDivElement>, close: () => void
       if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); latestClose.current(); }
       if (event.key !== 'Tab') return;
       const targets = Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')).filter(el => !el.closest('[hidden], [inert]'));
-      const first = targets[0], last = targets[targets.length - 1];
-      if (!first) { event.preventDefault(); node.focus(); }
-      else if (event.shiftKey && (document.activeElement === first || document.activeElement === node)) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && (document.activeElement === last || !node.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+      // A toast sits above every dialog, so its Undo comes after the dialog's last control.
+      const ring = [...targets, ...Array.from(document.querySelectorAll<HTMLElement>('.quiet-toasts button'))];
+      const active = document.activeElement as HTMLElement;
+      const edge = event.shiftKey ? targets[0] : targets[targets.length - 1];
+      if (!ring.length) { event.preventDefault(); node.focus(); return; }
+      // Between the dialog's own controls the browser moves focus.
+      if (targets.length && active !== edge && node.contains(active) && !(event.shiftKey && active === node)) return;
+      event.preventDefault();
+      const at = ring.indexOf(active);
+      ring[event.shiftKey ? (at > 0 ? at - 1 : ring.length - 1) : (at + 1) % ring.length].focus();
     };
     document.addEventListener('keydown', keydown);
     return () => {
-      const wasTop = top() === entry;
-      dialogs.splice(dialogs.indexOf(entry), 1);
+      const at = dialogs.indexOf(entry);
+      dialogs.splice(at, 1);
       document.removeEventListener('keydown', keydown);
-      if (wasTop && opener?.isConnected) opener.focus({ preventScroll: true });
+      // A dialog opened after this one, like a form from a sheet's menu, already has the focus.
+      if (at < dialogs.length) return;
+      (opener?.isConnected ? opener : top()?.node)?.focus({ preventScroll: true });
     };
   }, [ref, level]);
 }

@@ -94,32 +94,36 @@ function newFields(book: Partial<Book>, existing: Partial<Book> = {}) {
 
 /** Replace IndexedDB cache with server books, using server IDs directly. */
 async function cacheServerBooks(serverBooks: Array<Record<string, unknown>>): Promise<void> {
-  // Use bulkPut with overwrite — atomic, no window where cache is empty
   const books = serverBooks.map(sb => {
     const { id, ...bookData } = sb as unknown as { id: number } & Book;
     return normalizeBook({ ...bookData, id });
   });
-  await db.books.bulkPut(books);
-  // Remove local-only books that are no longer on the server
-  const serverIds = new Set(books.map(b => b.id));
-  const localBooks = await db.books.toArray();
-  for (const lb of localBooks) {
-    if (lb.id != null && !serverIds.has(lb.id)) {
-      await db.books.delete(lb.id);
-    }
-  }
+  // One transaction: the cache is never empty, and a save that lands meanwhile is applied after it.
+  await db.transaction('rw', db.books, async () => {
+    await db.books.bulkPut(books);
+    // Remove local-only books that are no longer on the server
+    await db.books.where('id').noneOf(books.map(b => b.id!)).delete();
+  });
 }
 
-// ── In-flight dedup for server fetches ──────────────────────────────────────
+// ── Refreshing the cache ────────────────────────────────────────────────────
 
-let _getBooksPromise: Promise<any> | null = null;
+let _refresh: Promise<void> | null = null;
+/** Counts saves the server has accepted. Goes up just before each one reaches the cache. */
+let _writes = 0;
 
-async function fetchServerBooksOnce() {
-  if (_getBooksPromise) return _getBooksPromise;
-  const { fetchServerBooks } = await import('./auth');
-  _getBooksPromise = fetchServerBooks();
-  try { return await _getBooksPromise; }
-  finally { _getBooksPromise = null; }
+/** Callers that overlap share one request. */
+function refreshCache(): Promise<void> {
+  return _refresh ??= (async () => {
+    const { fetchServerBooks } = await import('./auth');
+    for (;;) {
+      const before = _writes;
+      const serverBooks = await fetchServerBooks();
+      // Something was saved while this was on its way, so the answer may be from before it: ask again.
+      if (_writes !== before) continue;
+      return cacheServerBooks(serverBooks as unknown as Array<Record<string, unknown>>);
+    }
+  })().finally(() => { _refresh = null; });
 }
 
 // ── CRUD (server-first) ───────────────────────────────────────────────────
@@ -131,8 +135,7 @@ export async function getBooks(options?: {
 }): Promise<Book[]> {
   if (isLoggedIn()) {
     try {
-      const serverBooks = await fetchServerBooksOnce();
-      await cacheServerBooks(serverBooks as unknown as Array<Record<string, unknown>>);
+      await refreshCache();
       // Apply filters to cached data — return local books (with local IDs) so the rest of
       // the app (updateBook, deleteBook, etc.) can resolve server IDs via serverIdMap.
       const localBooks = await db.books.toArray();
@@ -233,6 +236,7 @@ export async function addBook(data: Omit<Book, 'id' | 'created_at' | 'updated_at
       const serverBook = normalizeBook(await createServerBook(cleanBookData));
 
       // Cache in IndexedDB with server ID
+      _writes++;
       await db.books.put(serverBook as unknown as Book);
 
       return serverBook as unknown as Book;
@@ -358,6 +362,7 @@ export async function updateBook(
     try {
       const { updateServerBook } = await import('./auth');
       const serverBook = normalizeBook({ ...existing, ...updateData, ...await updateServerBook(id, updateData) });
+      _writes++;
       await db.books.put(serverBook);
       return serverBook;
     } catch (err) {
@@ -389,6 +394,7 @@ export async function deleteBook(id: number): Promise<void> {
   if (isLoggedIn()) {
     const { deleteServerBook } = await import('./auth');
     await deleteServerBook(id); // throw on failure — don't delete locally if server can't
+    _writes++;
   }
   await db.books.delete(id);
 }

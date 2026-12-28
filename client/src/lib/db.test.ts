@@ -4,19 +4,23 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { Book } from '../types';
 import { localDateISO } from './utils';
 
-const auth = vi.hoisted(() => ({ loggedIn: false, updateServerBook: vi.fn(), createServerBook: vi.fn() }));
+const auth = vi.hoisted(() => ({ loggedIn: false, updateServerBook: vi.fn(), createServerBook: vi.fn(), fetchServerBooks: vi.fn(), deleteServerBook: vi.fn() }));
 vi.mock('./auth', () => ({
   isLoggedIn: () => auth.loggedIn,
   updateServerBook: auth.updateServerBook,
   createServerBook: auth.createServerBook,
+  fetchServerBooks: auth.fetchServerBooks,
+  deleteServerBook: auth.deleteServerBook,
 }));
 
-import { addBook, db, updateBook, getBook, getBooks, startReread, computeStats } from './db';
+import { addBook, db, deleteBook, updateBook, getBook, getBooks, startReread, computeStats } from './db';
 
 beforeEach(async () => {
   auth.loggedIn = false;
   auth.updateServerBook.mockReset();
   auth.createServerBook.mockReset();
+  auth.fetchServerBooks.mockReset();
+  auth.deleteServerBook.mockReset();
   await db.books.clear();
 });
 
@@ -158,4 +162,26 @@ test('startReread starts on the local calendar day near midnight in Madrid', asy
     await db.books.put({ ...book(4), date_finished: '2025-01-05' });
     expect((await startReread(1)).date_started).toBe('2026-12-14');
   } finally { vi.useRealTimers(); vi.unstubAllEnvs(); }
+});
+
+test('a refresh already on its way when a save lands never brings the old values back', async () => {
+  auth.loggedIn = true;
+  const row = (id: number, current_page: number) => ({ ...book(null), id, title: `Book ${id}`, status: 'reading', pages: 200, current_page });
+  await db.books.bulkPut([row(1, 148), row(2, 5)] as Book[]);
+  let answer = (_rows: unknown) => {};
+  auth.fetchServerBooks.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+  auth.updateServerBook.mockResolvedValue({});
+  auth.createServerBook.mockImplementation(async fields => ({ ...fields, id: 3, created_at: '', updated_at: '' }));
+
+  const refresh = getBooks();
+  await vi.waitFor(() => expect(auth.fetchServerBooks).toHaveBeenCalledOnce());
+  await updateBook(1, { current_page: 160 });
+  await deleteBook(2);
+  await addBook({ title: 'New', status: 'planned' });
+  auth.fetchServerBooks.mockResolvedValue([row(1, 160), { ...row(3, 1), title: 'New' }]);
+  answer([row(1, 148), row(2, 5)]);
+
+  expect((await refresh).map(b => [b.id, b.current_page])).toEqual([[1, 160], [3, 1]]);
+  expect(auth.fetchServerBooks).toHaveBeenCalledTimes(2);
+  expect((await getBook(1))?.current_page).toBe(160);
 });
