@@ -67,13 +67,13 @@ Unlock milestones as you read:
 
 ## 📸 Screenshots
 
-| Dashboard | Library | Awards |
-|:-:|:-:|:-:|
-| ![Dashboard](screenshots/dashboard.png) | ![Library](screenshots/library.png) | ![Awards](screenshots/awards.png) |
+| Home | Library | Book page | Stats |
+|:-:|:-:|:-:|:-:|
+| ![Home](screenshots/home.png) | ![Library](screenshots/library.png) | ![Book page](screenshots/book.png) | ![Stats](screenshots/stats.png) |
 
-| Discover | Timeline | Login |
-|:-:|:-:|:-:|
-| ![Discover](screenshots/discover.png) | ![Timeline](screenshots/timeline.png) | ![Login](screenshots/login.png) |
+| Discover | Awards | Timeline | Light theme |
+|:-:|:-:|:-:|:-:|
+| ![Discover](screenshots/discover.png) | ![Awards](screenshots/awards.png) | ![Timeline](screenshots/timeline.png) | ![Light theme](screenshots/light.png) |
 
 ---
 
