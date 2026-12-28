@@ -105,7 +105,7 @@ export async function lookupByIsbn(isbn: string): Promise<BookResult | null> {
     return null;
   }
   const author = ORDER.scan.map(source => candidates[source]).find(hasAuthor)?.author;
-  const found: BookResult = { ...identity, author: author ?? identity.author, isbn: normalized, series: null, seriesIndex: null };
+  const found: BookResult = { ...identity, author: author ?? '', isbn: normalized, series: null, seriesIndex: null };
   if (author) {
     const apple = await ask(() => findApple(found.title, author, config.country));
     candidates.apple = matching(apple.value ? fromApple(apple.value) : null, found);

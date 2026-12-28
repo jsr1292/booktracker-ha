@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, test, vi } from 'vitest';
 import * as openLibrary from '../lib/openLibrary';
 
+// Details for a pick come through completeBook; here it answers with whatever fetchWorkDetails is told to.
+vi.mock('../lib/bookSources', () => ({ completeBook: async (picked: any) => ({ ...picked, ...await openLibrary.fetchWorkDetails(picked.key) }) }));
+
 vi.mock('./TitleSearch', () => ({
   useBookSearch: () => ({ suggestions: [], searching: false, error: false, searched: false, search: vi.fn() }),
   TitleSearch: ({ value, onChange, onSelect }: { value: string; onChange: (v: string) => void; onSelect: (b: unknown) => void }) => (

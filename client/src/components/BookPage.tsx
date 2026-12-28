@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Book } from '../types';
 import { fetchAuthorWorks, fetchWorkRatings, getCoverUrl, resolveAuthorKey, type OLWork } from '../lib/openLibrary';
 import { readsOf, safeDate } from '../lib/bookFields';
+import { appleBooksLink } from '../lib/appleBooks';
 import { startReread, updateBook } from '../lib/db';
 import BottomSheet from './BottomSheet';
 import Cover from './Cover';
@@ -130,6 +131,7 @@ function Page({ book, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgres
   const series = book.series ? `${book.series_index != null ? `Book ${book.series_index} · ` : ''}${book.series}` : '';
   const description = book.description ?? '';
   const long = description.length > DESCRIPTION_LIMIT;
+  const appleLink = appleBooksLink(book.cover_url);
 
   const action = (label: string, kind: 'btn-primary' | 'btn-quiet', onClick: () => void) =>
     <button type="button" className={`${kind} bp-action`} disabled={busy} onClick={onClick}>{label}</button>;
@@ -138,6 +140,7 @@ function Page({ book, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgres
     <PushScreenActions><HeaderButton icon="more" label="Book options" onClick={() => setMenu(true)} /></PushScreenActions>
 
     <Cover book={book} size="L" label className="bp-cover" />
+    {appleLink && <a className="bp-text-button bp-apple-link" href={appleLink} target="_blank" rel="noopener noreferrer">View in Apple Books</a>}
     <h1 className="bp-title">{book.title}</h1>
     {book.author && <p className="bp-author">{book.author}</p>}
     {series && (onOpenSeries

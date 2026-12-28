@@ -252,7 +252,7 @@ test('without any author Apple is not asked, since the match could not be checke
   vi.mocked(auth.fetchGoogleIsbn).mockResolvedValue({ book: null });
   vi.mocked(ol.lookupIsbn).mockResolvedValue({ ...olBook, author: 'Unknown' });
   vi.mocked(bne.lookupBne).mockResolvedValue(null);
-  expect(await sources.lookupByIsbn('0306406152')).toMatchObject({ title: identity.title, description: olBook.description });
+  expect(await sources.lookupByIsbn('0306406152')).toMatchObject({ title: identity.title, author: '', description: olBook.description });
   expect(apple.findApple).not.toHaveBeenCalled();
 });
 

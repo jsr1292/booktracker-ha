@@ -26,3 +26,10 @@ test.each([
   ['https://covers.openlibrary.org/b/isbn/1-S.jpg?default=false', 'https://covers.openlibrary.org/b/isbn/1-L.jpg?default=false'],
   ['https://example.com/1-M.jpg', 'https://example.com/1-M.jpg'],
 ])('resizes %s', (url, expected) => expect(coverAt(url, 'L')).toBe(expected));
+
+test.each([
+  ['S', '200x200bb'], ['M', '400x400bb'], ['L', '1000x1000bb'],
+] as const)('resizes Apple cover to %s and keeps its store fragment', (size, dimension) => {
+  expect(coverAt('https://is1-ssl.mzstatic.com/image/thumb/book/100x100bb.jpg#apple=es/123', size))
+    .toBe(`https://is1-ssl.mzstatic.com/image/thumb/book/${dimension}.jpg#apple=es/123`);
+});

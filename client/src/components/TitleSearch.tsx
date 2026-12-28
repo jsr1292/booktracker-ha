@@ -82,7 +82,7 @@ export function TitleSearch({ value, onChange, onSelect, suggestions, searching,
 
       {!searching && (suggestions.length > 0 || searched) && (
         <div className="ts-menu">
-          {suggestions.length === 0 && <p className="ts-note">{error ? "Couldn't reach Open Library. You can enter the details yourself." : 'No matches. You can enter the details yourself.'}</p>}
+          {suggestions.length === 0 && <p className="ts-note">{error ? "Couldn't search right now. You can enter the details yourself." : 'No matches. You can enter the details yourself.'}</p>}
           {suggestions.map((book, idx) => (
             <button key={idx} type="button" className="ts-option" onMouseDown={() => onSelect(book)}>
               <Cover book={{ title: book.title, author: book.author, cover_url: book.coverUrl }} className="ts-cover" size="S" label={false} />
@@ -94,13 +94,14 @@ export function TitleSearch({ value, onChange, onSelect, suggestions, searching,
               <Icon name="chevron" size={18} />
             </button>
           ))}
+          {suggestions.length > 0 && suggestions[0].source === 'apple' && <p className="ts-note">Results from Apple Books</p>}
         </div>
       )}
 
       {searching && (
         <div className="ts-menu ts-searching">
           <span className="ts-spinner" aria-hidden="true" />
-          Searching Open Library...
+          Searching…
         </div>
       )}
     </div>

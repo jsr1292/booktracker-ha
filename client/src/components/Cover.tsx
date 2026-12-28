@@ -4,8 +4,13 @@ import './Cover.css';
 
 export function coverAt(url: string, size: 'S'|'M'|'L'): string {
   try {
-    if (new URL(url).hostname !== 'covers.openlibrary.org') return url;
-    return url.replace(/-[SML](\.jpg)(?=[?#]|$)/i, `-${size}$1`);
+    const host = new URL(url).hostname;
+    if (host === 'covers.openlibrary.org') return url.replace(/-[SML](\.jpg)(?=[?#]|$)/i, `-${size}$1`);
+    if (host === 'mzstatic.com' || host.endsWith('.mzstatic.com')) {
+      const dimension = { S: '200x200bb', M: '400x400bb', L: '1000x1000bb' }[size];
+      return url.replace(/\d+x\d+bb(?=\.[a-z]+(?:[?#]|$))/i, dimension);
+    }
+    return url;
   } catch { return url; }
 }
 
