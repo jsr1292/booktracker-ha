@@ -1,0 +1,146 @@
+import type { BookResult, BookSource } from '../api/bookLookup';
+import { findApple, searchApple, type AppleBook } from './appleBooks';
+import { lookupBne, type BneBook } from './bne';
+import { isUnrequestedSupplement, sameBook } from './bookMatch';
+import { getSourceConfig, lookupGoogleIsbn, searchGoogle, withSourceTimeout } from './googleBooks';
+import * as ol from './openLibrary';
+
+export const ORDER = {
+  scan: ['google', 'openLibrary', 'bne'],
+  pages: ['google', 'openLibrary', 'bne'],
+  language: ['google', 'openLibrary', 'bne'],
+  cover: ['openLibrary', 'apple', 'google'],
+  description: ['apple', 'google', 'openLibrary'],
+  genre: ['apple', 'openLibrary', 'google'],
+  search: ['apple', 'google', 'openLibrary'],
+} as const satisfies Record<string, readonly BookSource[]>;
+
+type Candidates = Partial<Record<BookSource, BookResult | null>>;
+type Answer<T> = { answered: true; value: T } | { answered: false; value: null };
+
+async function ask<T>(request: () => Promise<T>): Promise<Answer<T>> {
+  try { return { answered: true, value: await withSourceTimeout(request) }; }
+  catch { return { answered: false, value: null }; }
+}
+
+function fromApple(book: AppleBook): BookResult {
+  return { ...book, source: 'apple', pages: null, language: null, isbn: null, key: null };
+}
+
+function fromBne(book: BneBook): BookResult {
+  return { ...book, source: 'bne', description: null, genre: null, coverUrl: null, isbn: null, key: null };
+}
+
+function fromOl(book: ol.OLSearchResult): BookResult {
+  return { source: 'openLibrary', title: book.title, author: book.author, key: book.key || null,
+    pages: book.pages, language: book.language, description: book.description, genre: book.genre,
+    coverUrl: book.coverUrl, isbn: null };
+}
+
+function matching(book: BookResult | null | undefined, identity: BookResult): BookResult | null {
+  return book && sameBook(identity, book) ? book : null;
+}
+
+function choose<K extends keyof BookResult>(candidates: Candidates, order: readonly BookSource[], field: K): BookResult[K] | null {
+  for (const source of order) {
+    const value = candidates[source]?.[field];
+    if (value !== null && value !== undefined && value !== '') return value;
+  }
+  return null;
+}
+
+function merge(identity: BookResult, candidates: Candidates): BookResult {
+  const book: BookResult = { ...identity,
+    pages: choose(candidates, ORDER.pages, 'pages') ?? identity.pages,
+    language: choose(candidates, ORDER.language, 'language') ?? identity.language,
+    coverUrl: choose(candidates, ORDER.cover, 'coverUrl') ?? identity.coverUrl,
+    description: choose(candidates, ORDER.description, 'description') ?? identity.description,
+    genre: choose(candidates, ORDER.genre, 'genre') ?? identity.genre,
+  };
+  const openLibrary = candidates.openLibrary;
+  if (openLibrary) {
+    book.key = openLibrary.key || identity.key;
+    book.series = openLibrary.series ?? identity.series ?? null;
+    book.seriesIndex = openLibrary.seriesIndex ?? identity.seriesIndex ?? null;
+  }
+  return book;
+}
+
+export async function lookupByIsbn(isbn: string): Promise<BookResult | null> {
+  const normalized = isbn.replace(/[\s-]/g, '').toUpperCase();
+  const config = await getSourceConfig();
+  const [google, openLibrary] = await Promise.all([
+    config.google ? ask(() => lookupGoogleIsbn(normalized)) : Promise.resolve({ answered: false, value: null } as const),
+    ask(async () => {
+      const book = await ol.lookupIsbn(normalized);
+      return book ? { ...book, source: 'openLibrary' as const, key: book.workKey, isbn: normalized } : null;
+    }),
+  ]);
+  const candidates: Candidates = { google: google.value, openLibrary: openLibrary.value };
+  let identity: BookResult | null | undefined = ORDER.scan.map(source => candidates[source]).find(book => book != null);
+  if (identity) candidates.openLibrary = matching(candidates.openLibrary, identity);
+  let bneAnswered = false;
+  if (!identity || choose(candidates, ORDER.pages, 'pages') === null) {
+    const bne = await ask(() => lookupBne(normalized));
+    bneAnswered = bne.answered;
+    const book = bne.value ? fromBne(bne.value) : null;
+    candidates.bne = identity ? matching(book, identity) : book;
+    identity ??= candidates.bne;
+  }
+  if (!identity) {
+    if (!google.answered && !openLibrary.answered && !bneAnswered) throw new Error('Could not look up this book right now');
+    return null;
+  }
+  const apple = await ask(() => findApple(identity.title, identity.author, config.country));
+  candidates.apple = matching(apple.value ? fromApple(apple.value) : null, identity);
+  return merge({ ...identity, isbn: normalized, series: null, seriesIndex: null }, candidates);
+}
+
+export async function searchByTitle(query: string): Promise<BookResult[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 3) return [];
+  const config = await getSourceConfig();
+  const searches = {
+    apple: async () => (await searchApple(trimmed, config.country, 8)).map(fromApple),
+    google: () => searchGoogle(trimmed),
+    openLibrary: async () => (await ol.searchOpenLibrary(trimmed, 6, 'q')).map(fromOl),
+  };
+  let answered = false;
+  for (const source of ORDER.search) {
+    if (source === 'google' && !config.google) continue;
+    const result = await ask(searches[source]);
+    answered ||= result.answered;
+    const books = result.value?.filter(book => !isUnrequestedSupplement(book.title, trimmed)) ?? [];
+    if (books.length) return books.slice(0, 6);
+  }
+  if (!answered) throw new Error('Could not search for books right now');
+  return [];
+}
+
+export async function completeBook(picked: BookResult): Promise<BookResult> {
+  try {
+    const config = await getSourceConfig();
+    const query = `${picked.title} ${picked.author}`;
+    const [openLibrary, google, apple] = await Promise.all([
+      ask(async () => {
+        const hit = (await ol.searchOpenLibrary(query, 8, 'q')).find(book => sameBook(picked, book));
+        if (!hit) return null;
+        const details = hit.key ? await ol.fetchWorkDetails(hit.key).catch(() => null) : null;
+        return { ...fromOl(hit), description: details?.description ?? hit.description, genre: details?.genre ?? hit.genre,
+          series: details?.series ?? null, seriesIndex: details?.seriesIndex ?? null };
+      }),
+      config.google ? ask(async () => (await searchGoogle(query)).find(book => sameBook(picked, book)) ?? null)
+        : Promise.resolve({ answered: false, value: null } as const),
+      picked.source !== 'apple' ? ask(async () => {
+        const book = await findApple(picked.title, picked.author, config.country);
+        return matching(book ? fromApple(book) : null, picked);
+      }) : Promise.resolve({ answered: true, value: picked } as const),
+    ]);
+    const candidates: Candidates = { openLibrary: openLibrary.value, google: google.value, apple: apple.value };
+    const source = picked.source ?? 'openLibrary';
+    // Keep the original provider's populated values, filling its gaps with fresh details.
+    const populated = Object.fromEntries(Object.entries(picked).filter(([, value]) => value != null && value !== ''));
+    candidates[source] = { ...picked, ...candidates[source], ...populated };
+    return merge(picked, candidates);
+  } catch { return { ...picked }; }
+}

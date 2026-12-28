@@ -5,6 +5,7 @@
 
 import type { Book } from '../types';
 import { normalizeBook } from './bookFields';
+import type { GoogleBook, LookupConfig } from './googleBooks';
 
 const TOKEN_KEY = 'booktracker_token';
 const USERNAME_KEY = 'booktracker_username';
@@ -210,4 +211,17 @@ export async function updateReadingGoal(reading_goal: number): Promise<{ reading
   return apiFetch<{ reading_goal: number }>('/api/settings', {
     method: 'PATCH', body: JSON.stringify({ reading_goal }),
   });
+}
+
+// Book lookup proxy. The browser only supplies its normal session token.
+export function fetchLookupConfig(signal?: AbortSignal): Promise<LookupConfig> {
+  return apiFetch('/api/lookup/config', { signal });
+}
+
+export function fetchGoogleIsbn(isbn: string, signal?: AbortSignal): Promise<{ book: GoogleBook | null }> {
+  return apiFetch(`/api/lookup/google/isbn/${encodeURIComponent(isbn)}`, { signal });
+}
+
+export function fetchGoogleSearch(query: string, signal?: AbortSignal): Promise<{ books: GoogleBook[] }> {
+  return apiFetch(`/api/lookup/google/search?q=${encodeURIComponent(query)}`, { signal });
 }
