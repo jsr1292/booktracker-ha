@@ -8,16 +8,20 @@ export interface AppleBook {
   coverUrl: string | null;
 }
 
-const GENRES: readonly (readonly [string, string])[] = [
+const GENRES = new Map([
   ['10063', 'Science Fiction'], ['10044', 'Fantasy'], ['11002', 'Fantasy'], ['11004', 'Fantasy'],
   ['10048', 'Horror'], ['9032', 'Mystery'], ['9003', 'Romance'], ['9008', 'Biography'],
   ['9015', 'History'], ['10080', 'History'], ['10091', 'Philosophy'], ['10093', 'Poetry'],
   ['9019', 'Science'], ['9025', 'Self-Help'], ['10119', 'Self-Help'], ['9031', 'Fiction'],
   ['10042', 'Fiction'], ['10049', 'Fiction'],
-];
+]);
+const NARROWER = ['Horror', 'Fantasy', 'Science Fiction'];
 
+/** Apple lists the best fit first; only its broadest shelves give way to a narrower one further down. */
 export function appleGenre(ids: string[]): string | null {
-  return GENRES.find(([id]) => ids.includes(id))?.[1] ?? null;
+  const genres = ids.flatMap(id => GENRES.get(id) ?? []);
+  const broad = genres[0] === 'Mystery' || genres[0] === 'Fiction';
+  return (broad && genres.find(genre => NARROWER.includes(genre))) || genres[0] || null;
 }
 
 export function appleBooksLink(coverUrl: string | null | undefined): string | null {

@@ -216,10 +216,33 @@ test.each(['another author', 'summary'])('completion ignores a same-titled %s fr
   expect(ol.fetchWorkDetails).not.toHaveBeenCalled();
 });
 
+test.each([
+  ['has no author', { author: 'Unknown' }],
+  ['words the title differently', { title: 'Reina roja. - 4. edición' }],
+])('a scan keeps the Open Library record when it %s, because the ISBN matched', async (_, difference) => {
+  vi.mocked(ol.lookupIsbn).mockResolvedValue({ ...olBook, ...difference });
+  expect(await sources.lookupByIsbn('0306406152')).toMatchObject({ ...identity, key: olBook.workKey, coverUrl: olBook.coverUrl });
+});
+
+test('a scan takes a missing author from the next source that has one', async () => {
+  vi.mocked(auth.fetchGoogleIsbn).mockResolvedValue({ book: null });
+  vi.mocked(ol.lookupIsbn).mockResolvedValue({ ...olBook, author: 'Unknown' });
+  expect(await sources.lookupByIsbn('0306406152')).toMatchObject({ ...identity, description: appleBook.description });
+  expect(apple.findApple).toHaveBeenCalledWith(identity.title, identity.author, 'es');
+});
+
+test('without any author Apple is not asked, since the match could not be checked', async () => {
+  vi.mocked(auth.fetchGoogleIsbn).mockResolvedValue({ book: null });
+  vi.mocked(ol.lookupIsbn).mockResolvedValue({ ...olBook, author: 'Unknown' });
+  vi.mocked(bne.lookupBne).mockResolvedValue(null);
+  expect(await sources.lookupByIsbn('0306406152')).toMatchObject({ title: identity.title, description: olBook.description });
+  expect(apple.findApple).not.toHaveBeenCalled();
+});
+
 test('scan ignores conflicting books from OL, BNE and Apple', async () => {
   vi.mocked(auth.fetchGoogleIsbn).mockResolvedValue({ book: { ...googleBook, pages: null } });
-  vi.mocked(ol.lookupIsbn).mockResolvedValue({ ...olBook, author: 'Jane Smith' });
-  vi.mocked(bne.lookupBne).mockResolvedValue({ ...bneBook, author: 'Jane Smith' });
+  vi.mocked(ol.lookupIsbn).mockResolvedValue({ ...olBook, title: 'Another book', author: 'Jane Smith' });
+  vi.mocked(bne.lookupBne).mockResolvedValue({ ...bneBook, title: 'Another book', author: 'Jane Smith' });
   vi.mocked(apple.findApple).mockResolvedValue({ ...appleBook, author: 'Jane Smith' });
   expect(await sources.lookupByIsbn('0306406152')).toMatchObject({ pages: null, key: null, coverUrl: googleBook.coverUrl,
     description: googleBook.description, genre: 'History', series: null });

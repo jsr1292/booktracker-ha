@@ -1,7 +1,7 @@
 import type { BookResult, BookSource } from '../api/bookLookup';
 import { findApple, searchApple, type AppleBook } from './appleBooks';
 import { lookupBne, type BneBook } from './bne';
-import { isUnrequestedSupplement, sameBook } from './bookMatch';
+import { isUnrequestedSupplement, normalizeTitle, sameBook, sharesAuthor } from './bookMatch';
 import { getSourceConfig, lookupGoogleIsbn, searchGoogle, withSourceTimeout } from './googleBooks';
 import * as ol from './openLibrary';
 
@@ -41,6 +41,14 @@ function matching(book: BookResult | null | undefined, identity: BookResult): Bo
   return book && sameBook(identity, book) ? book : null;
 }
 
+/** For records found by the printed ISBN: only a different title and a different author rule one out. */
+function sameEdition(book: BookResult | null | undefined, identity: BookResult): BookResult | null {
+  if (!book) return null;
+  return normalizeTitle(book.title) === normalizeTitle(identity.title) || sharesAuthor(book.author, identity.author) ? book : null;
+}
+
+const hasAuthor = (book: BookResult | null | undefined): boolean => !!book?.author && book.author !== 'Unknown';
+
 function choose<K extends keyof BookResult>(candidates: Candidates, order: readonly BookSource[], field: K): BookResult[K] | null {
   for (const source of order) {
     const value = candidates[source]?.[field];
@@ -78,22 +86,27 @@ export async function lookupByIsbn(isbn: string): Promise<BookResult | null> {
   ]);
   const candidates: Candidates = { google: google.value, openLibrary: openLibrary.value };
   let identity: BookResult | null | undefined = ORDER.scan.map(source => candidates[source]).find(book => book != null);
-  if (identity) candidates.openLibrary = matching(candidates.openLibrary, identity);
+  if (identity) candidates.openLibrary = sameEdition(candidates.openLibrary, identity);
   let bneAnswered = false;
-  if (!identity || choose(candidates, ORDER.pages, 'pages') === null) {
+  const authorKnown = () => ORDER.scan.some(source => hasAuthor(candidates[source]));
+  if (!identity || !authorKnown() || choose(candidates, ORDER.pages, 'pages') === null) {
     const bne = await ask(() => lookupBne(normalized));
     bneAnswered = bne.answered;
     const book = bne.value ? fromBne(bne.value) : null;
-    candidates.bne = identity ? matching(book, identity) : book;
+    candidates.bne = identity ? sameEdition(book, identity) : book;
     identity ??= candidates.bne;
   }
   if (!identity) {
     if (!google.answered && !openLibrary.answered && !bneAnswered) throw new Error('Could not look up this book right now');
     return null;
   }
-  const apple = await ask(() => findApple(identity.title, identity.author, config.country));
-  candidates.apple = matching(apple.value ? fromApple(apple.value) : null, identity);
-  return merge({ ...identity, isbn: normalized, series: null, seriesIndex: null }, candidates);
+  const author = ORDER.scan.map(source => candidates[source]).find(hasAuthor)?.author;
+  const found: BookResult = { ...identity, author: author ?? identity.author, isbn: normalized, series: null, seriesIndex: null };
+  if (author) {
+    const apple = await ask(() => findApple(found.title, author, config.country));
+    candidates.apple = matching(apple.value ? fromApple(apple.value) : null, found);
+  }
+  return merge(found, candidates);
 }
 
 export async function searchByTitle(query: string): Promise<BookResult[]> {

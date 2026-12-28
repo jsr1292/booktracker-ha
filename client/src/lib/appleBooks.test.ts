@@ -91,7 +91,9 @@ test.each([
 
 test('genre priority and specific fiction overrides', () => {
   expect(apple.appleGenre(['unknown'])).toBeNull();
-  expect(apple.appleGenre(['9003', '10063'])).toBe('Science Fiction');
+  expect(apple.appleGenre(['9003', '10063'])).toBe('Romance');
+  expect(apple.appleGenre(['38', '11002', '9020', '10063'])).toBe('Fantasy');
+  expect(apple.appleGenre(['10063', '38', '10044', '9031'])).toBe('Science Fiction');
   expect(apple.appleGenre(['9032', '10048'])).toBe('Horror');
   expect(apple.appleGenre(['9031', '10044'])).toBe('Fantasy');
 });

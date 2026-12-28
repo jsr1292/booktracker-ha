@@ -14,6 +14,14 @@ test('matches reordered authors and requires a shared word of at least three let
   expect(sameBook(book, { ...book, title: 'Reina azul' })).toBe(false);
 });
 
+test('a shared first name alone is not the same author', () => {
+  const by = (author: string) => ({ title: 'Adolescencia', author });
+  expect(sameBook(by('Juan Pérez'), by('Juan Gómez-Jurado'))).toBe(false);
+  expect(sameBook(by('Juan Gómez-Jurado'), by('Gómez-Jurado, Juan'))).toBe(true);
+  expect(sameBook(by('J. K. Rowling'), by('Joanne Rowling'))).toBe(true);
+  expect(sameBook(by('Homer'), by('Homer'))).toBe(true);
+});
+
 test.each(['summary', 'pack', 'graphic novel', 'resumen', 'novela gráfica', 'guía de lectura'])(
   'does not merge a %s hidden in a discarded title suffix', suffix => {
     expect(sameBook({ title: 'Reina roja', author: 'Juan Gómez' },

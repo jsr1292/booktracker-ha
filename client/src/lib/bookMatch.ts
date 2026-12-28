@@ -19,12 +19,19 @@ export function isUnrequestedSupplement(title: string, query: string): boolean {
   return SUPPLEMENTS.some(pattern => pattern.test(words(title)) && !pattern.test(words(query)));
 }
 
+/** Any order of names matches, but a shared first name alone doesn't: two Juans aren't one writer. */
+export function sharesAuthor(a: string, b: string): boolean {
+  const [first, second] = [a, b].map(name => words(name).split(' ').filter(word => /^\p{L}{3,}$/u.test(word)));
+  const shared = first.filter(word => second.includes(word));
+  return shared.some(word => word !== first[0] || word !== second[0])
+    || (shared.length > 0 && Math.min(first.length, second.length) === 1);
+}
+
 export function sameBook(a: { title: string; author: string }, b: { title: string; author: string }): boolean {
   const title = normalizeTitle(a.title);
   if (!title || title !== normalizeTitle(b.title)
     || isUnrequestedSupplement(a.title, b.title) || isUnrequestedSupplement(b.title, a.title)) return false;
-  const authors = new Set(words(a.author).split(' ').filter(word => /^\p{L}{3,}$/u.test(word)));
-  return words(b.author).split(' ').some(word => authors.has(word));
+  return sharesAuthor(a.author, b.author);
 }
 
 /** Compare the two printed ISBN forms; an ISBN-10 always maps to a 978 prefix. */
