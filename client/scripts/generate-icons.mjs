@@ -11,18 +11,18 @@ const svgIcon = `
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
   <rect width="1024" height="1024" rx="200" fill="#07090f"/>
   <!-- Book outline -->
-  <path d="M 280 240 L 280 760 L 744 760 L 744 240 Z" fill="none" stroke="#c9a84c" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 280 240 L 280 760 L 744 760 L 744 240 Z" fill="none" stroke="#d9b65c" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
   <!-- Book spine -->
-  <line x1="512" y1="240" x2="512" y2="760" stroke="#c9a84c" stroke-width="40" stroke-linecap="round"/>
+  <line x1="512" y1="240" x2="512" y2="760" stroke="#d9b65c" stroke-width="40" stroke-linecap="round"/>
   <!-- Page lines -->
-  <line x1="320" y1="320" x2="472" y2="320" stroke="#c9a84c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
-  <line x1="320" y1="400" x2="472" y2="400" stroke="#c9a84c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
-  <line x1="320" y1="480" x2="472" y2="480" stroke="#c9a84c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
-  <line x1="552" y1="320" x2="704" y2="320" stroke="#c9a84c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
-  <line x1="552" y1="400" x2="704" y2="400" stroke="#c9a84c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
-  <line x1="552" y1="480" x2="704" y2="480" stroke="#c9a84c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
+  <line x1="320" y1="320" x2="472" y2="320" stroke="#d9b65c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
+  <line x1="320" y1="400" x2="472" y2="400" stroke="#d9b65c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
+  <line x1="320" y1="480" x2="472" y2="480" stroke="#d9b65c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
+  <line x1="552" y1="320" x2="704" y2="320" stroke="#d9b65c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
+  <line x1="552" y1="400" x2="704" y2="400" stroke="#d9b65c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
+  <line x1="552" y1="480" x2="704" y2="480" stroke="#d9b65c" stroke-width="24" stroke-linecap="round" opacity="0.6"/>
   <!-- Bookmark -->
-  <path d="M 640 200 L 640 540 L 600 500 L 560 540 L 560 200 Z" fill="#c9a84c"/>
+  <path d="M 640 200 L 640 540 L 600 500 L 560 540 L 560 200 Z" fill="#d9b65c"/>
 </svg>
 `;
 

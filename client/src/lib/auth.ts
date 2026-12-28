@@ -11,15 +11,15 @@ const USERNAME_KEY = 'booktracker_username';
 
 // ── Token helpers ─────────────────────────────────────────────────────────
 
-export function storeToken(token: string): void {
+function storeToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
-export function getToken(): string | null {
+function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
-export function clearToken(): void {
+function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USERNAME_KEY);
 }
@@ -52,7 +52,7 @@ export function getUsername(): string | null {
   return payload?.username ?? null;
 }
 
-export function storeUsername(username: string): void {
+function storeUsername(username: string): void {
   localStorage.setItem(USERNAME_KEY, username);
 }
 
@@ -107,7 +107,9 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${apiBase()}${path}`, { ...options, headers });
+  let res: Response;
+  try { res = await fetch(`${apiBase()}${path}`, { ...options, headers }); }
+  catch { throw new Error("Can't reach the server. Check your connection and try again."); } // browsers only say "Load failed"
 
   // Auto-logout on 401 (token expired or invalid)
   if (res.status === 401 && token) {

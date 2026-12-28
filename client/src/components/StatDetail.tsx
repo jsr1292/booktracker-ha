@@ -1,178 +1,109 @@
+import { useRef } from 'react';
 import type { Book } from '../types';
-import type { StatKey } from './Dashboard';
-import ModalPortal from './ModalPortal';
+import BottomSheet from './BottomSheet';
+import './StatDetail.css';
+
+export type StatKey = 'books' | 'pages' | 'streak' | 'pace' | 'rating';
 
 interface Props {
-  stat: StatKey;
+  stat: StatKey | null;
   books: Book[];
+  streak: number | null;
   onClose: () => void;
 }
 
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) return '—';
-  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric',
-  });
+const TITLES: Record<StatKey, string> = {
+  books: 'Finished books', pages: 'Pages', streak: 'Reading streak', pace: 'Reading pace', rating: 'Ratings',
+};
+
+interface Row { label: string; value?: string; head?: boolean }
+
+const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+
+function formatDate(date: string): string {
+  return new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function StatDetail({ stat, books, onClose }: Props) {
+/** Pages a day for every finished book with both dates, fastest first, and their average. */
+export function readingPaces(books: Book[]) {
+  const paces = books.filter(b => b.status === 'finished' && b.date_started && b.date_finished).map(b => {
+    const days = Math.max(1, Math.round((Date.parse(b.date_finished!) - Date.parse(b.date_started!)) / 86400000));
+    const pages = b.pages ?? 100;
+    return { title: b.title, pages, days, perDay: Math.round(pages / days) };
+  }).sort((a, b) => b.perDay - a.perDay);
+  const average = paces.length ? Math.round(paces.reduce((sum, p) => sum + p.perDay, 0) / paces.length) : null;
+  return { paces, average };
+}
+
+/** All-time figures behind the numbers on Stats. */
+function rowsFor(stat: StatKey, books: Book[], streak: number | null): Row[] {
   const finished = books.filter(b => b.status === 'finished');
-  const rated = finished.filter(b => b.rating != null);
-  const withPages = finished.filter(b => b.pages != null);
-
-  // Compute stat-specific data
-  let content: { title: string; rows: { label: string; value: string }[] } | null = null;
-
+  if (!finished.length) return [];
   if (stat === 'books') {
-    const sorted = [...finished].sort((a, b) =>
-      (b.date_finished || '').localeCompare(a.date_finished || '')
-    );
-    content = {
-      title: 'All Finished Books',
-      rows: sorted.map(b => ({
-        label: b.title,
-        value: b.date_finished ? formatDate(b.date_finished) : '—',
-      })),
-    };
-  } else if (stat === 'pages') {
-    const byPages = [...finished].sort((a, b) => (b.pages ?? 0) - (a.pages ?? 0));
-    const total = withPages.reduce((s, b) => s + (b.pages ?? 0), 0);
-    content = {
-      title: 'Books by Page Count',
-      rows: byPages.map(b => ({
-        label: b.title,
-        value: b.pages ? `${b.pages}p` : '—',
-      })),
-    };
-  } else if (stat === 'avg_length') {
-    const avg = withPages.length > 0
-      ? Math.round(withPages.reduce((s, b) => s + (b.pages ?? 0), 0) / withPages.length)
-      : 0;
-    const short = withPages.filter(b => (b.pages ?? 0) < 250).length;
-    const medium = withPages.filter(b => (b.pages ?? 0) >= 250 && (b.pages ?? 0) < 450).length;
-    const long = withPages.filter(b => (b.pages ?? 0) >= 450).length;
-    content = {
-      title: 'Reading Length Distribution',
-      rows: [
-        { label: `Short reads (< 250p)`, value: `${short} books` },
-        { label: `Medium reads (250-450p)`, value: `${medium} books` },
-        { label: `Long reads (> 450p)`, value: `${long} books` },
-        { label: `Average length`, value: `${avg}p` },
-      ],
-    };
-  } else if (stat === 'streak') {
-    // Group by month
-    const byMonth = new Map<string, number>();
+    return [{ label: 'All time', value: plural(finished.length, 'book'), head: true },
+      ...[...finished].sort((a, b) => (b.date_finished ?? '').localeCompare(a.date_finished ?? ''))
+        .map(b => ({ label: b.title, value: b.date_finished ? formatDate(b.date_finished) : '—' }))];
+  }
+  if (stat === 'pages') {
+    const total = finished.reduce((sum, b) => sum + (b.pages ?? 0), 0);
+    return [{ label: 'All time', value: plural(total, 'page'), head: true },
+      ...[...finished].sort((a, b) => (b.pages ?? 0) - (a.pages ?? 0))
+        .map(b => ({ label: b.title, value: b.pages ? plural(b.pages, 'page') : '—' }))];
+  }
+  if (stat === 'streak') {
+    const months = new Map<string, number>();
     for (const b of finished) {
       if (!b.date_finished) continue;
-      const month = b.date_finished.substring(0, 7); // YYYY-MM
-      byMonth.set(month, (byMonth.get(month) ?? 0) + 1);
+      const month = b.date_finished.slice(0, 7);
+      months.set(month, (months.get(month) ?? 0) + 1);
     }
-    const months = [...byMonth.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-    content = {
-      title: 'Monthly Reading Streak',
-      rows: months.map(([month, count]) => ({
-        label: month,
-        value: `${count} book${count !== 1 ? 's' : ''}`,
-      })),
-    };
-  } else if (stat === 'pace') {
-    const rated2 = rated.filter(b => b.date_started && b.date_finished);
-    const paces = rated2
-      .map(b => {
-        const start = new Date(b.date_started!);
-        const end = new Date(b.date_finished!);
-        const days = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000));
-        const pages = b.pages ?? 100;
-        return { title: b.title, pages, days, pps: Math.round(pages / days) };
-      })
-      .sort((a, b) => b.pps - a.pps);
-
-    const avgPace = paces.length > 0
-      ? Math.round(paces.reduce((s, p) => s + p.pps, 0) / paces.length)
-      : 0;
-
-    content = {
-      title: 'Reading Pace (pages/day)',
-      rows: paces.map(p => ({
-        label: p.title,
-        value: `${p.pps} p/d (${p.pages}p in ${p.days}d)`,
-      })),
-    };
-    // Prepend average
-    content.rows.unshift({ label: 'Average pace', value: `${avgPace} pages/day` });
-  } else if (stat === 'rating') {
-    const dist: Record<number, string[]> = {};
-    for (const b of rated) {
-      const r = b.rating!;
-      if (!dist[r]) dist[r] = [];
-      dist[r].push(b.title);
-    }
-    const ratings = Object.keys(dist).map(Number).sort((a, b) => b - a);
-    const rows: { label: string; value: string }[] = [];
-    for (const r of ratings) {
-      rows.push({ label: `${'★'.repeat(r)}${'☆'.repeat(5 - r)}`, value: `${dist[r].length} book${dist[r].length !== 1 ? 's' : ''}` });
-      for (const title of dist[r]) {
-        rows.push({ label: `  ${title}`, value: '' });
-      }
-    }
-    const unrated = finished.filter(b => b.rating == null).length;
-    if (unrated > 0) rows.push({ label: '☆ Unrated', value: `${unrated} book${unrated !== 1 ? 's' : ''}` });
-    content = { title: 'Rating Distribution', rows };
+    const rows: Row[] = [...months].sort((a, b) => b[0].localeCompare(a[0])).map(([month, count]) => ({
+      label: new Date(`${month}-01T00:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      value: plural(count, 'book'),
+    }));
+    return streak === null ? rows : [{ label: 'Current streak', value: plural(streak, 'month'), head: true }, ...rows];
   }
-
-  if (!content) return null;
-
-  return (
-    <ModalPortal><div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: 460, padding: 0, overflow: 'hidden' }}>
-        {/* Header */}
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--glass-stroke)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--text)' }}>{content.title}</span>
-          <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 20, lineHeight: 1 }}>×</button>
-        </div>
-
-        {/* Content */}
-        <div style={{ maxHeight: '60vh', overflowY: 'auto', padding: '16px 20px' }}>
-          {content.rows.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text2)', fontSize: 12 }}>No data available</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {content.rows.map((row, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '8px 10px',
-                    borderRadius: 'var(--r-sm)',
-                    background: row.value ? 'var(--fill-1)' : 'transparent',
-                    gap: 12 }}
-                >
-                  <span style={{
-                    fontSize: row.value ? 12 : 11,
-                    color: row.value ? 'var(--text)' : 'var(--text2)',
-                    fontWeight: row.value ? 600 : 400,
-                    fontFamily: 'var(--font-ui)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    flex: 1,
-                    paddingLeft: row.value ? 0 : 8 }}>
-                    {row.label}
-                  </span>
-                  <span style={{ fontSize: 11, color: 'var(--gold)', flexShrink: 0, fontFamily: 'var(--font-ui)', fontVariantNumeric: 'tabular-nums' }}>
-                    {row.value}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div></ModalPortal>
-  );
+  if (stat === 'pace') {
+    const { paces, average } = readingPaces(books);
+    if (average === null) return [];
+    return [{ label: 'Average pace', value: `${average} pages a day`, head: true },
+      ...paces.map(p => ({ label: p.title, value: `${p.perDay} a day · ${p.pages} pages in ${plural(p.days, 'day')}` }))];
+  }
+  const rated = finished.filter(b => b.rating != null);
+  const rows: Row[] = [];
+  if (rated.length) {
+    rows.push({ label: 'All-time average', value: (rated.reduce((sum, b) => sum + b.rating!, 0) / rated.length).toFixed(1), head: true });
+  }
+  for (const rating of [5, 4, 3, 2, 1]) {
+    const group = rated.filter(b => b.rating === rating);
+    if (!group.length) continue;
+    rows.push({ label: stars(rating), value: plural(group.length, 'book'), head: true }, ...group.map(b => ({ label: b.title })));
+  }
+  const unrated = finished.length - rated.length;
+  if (unrated) rows.push({ label: 'Unrated', value: plural(unrated, 'book'), head: true });
+  return rows;
 }
 
-export default StatDetail;
+export default function StatDetail({ stat, books, streak, onClose }: Props) {
+  // Kept while the sheet slides away, so it does not empty under the finger.
+  const last = useRef<StatKey>('books');
+  if (stat) last.current = stat;
+  const rows = rowsFor(last.current, books, streak);
+
+  return (
+    <BottomSheet open={stat !== null} onClose={onClose} title={TITLES[last.current]}>
+      <div className="st-detail">
+        {rows.length === 0
+          ? <p className="st-detail__empty">{last.current === 'pace'
+            ? 'Add a start date to a finished book to see your pace.' : 'Finish a book to see this.'}</p>
+          : <ul>{rows.map((row, i) => (
+            <li key={i} className={row.head ? 'is-head' : undefined}>
+              <span className="st-detail__label">{row.label}</span>
+              {row.value && <span className="st-detail__value">{row.value}</span>}
+            </li>
+          ))}</ul>}
+      </div>
+    </BottomSheet>
+  );
+}

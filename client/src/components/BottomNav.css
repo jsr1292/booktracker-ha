@@ -18,25 +18,23 @@
 .bottom-nav .nav-tab-label { transform: scale(var(--s, 1)); }
 .bottom-nav .nav-tab:active svg { transform: scale(var(--s, 1)); }
 
-.bottom-nav .nav-tab.hot { color: var(--gold); }
+.bottom-nav .nav-tab.hot { color: var(--text); }
 /* before the first measure the active tab keeps a flat highlight */
 .bottom-nav .nav-tab.fallback {
-  color: var(--gold);
+  color: var(--text);
   background: var(--fill-2);
-  box-shadow: var(--glass-highlight);
 }
 
 .nav-lens {
   position: absolute;
   z-index: 0;
-  top: 5px;
+  top: 4px;
   left: 0;
   height: 52px;
   width: 0;
   box-sizing: border-box;
   border-radius: var(--r-pill);
   background: var(--fill-2);
-  box-shadow: var(--glass-highlight);
   opacity: 0;
   pointer-events: none;
   will-change: transform;
@@ -52,7 +50,7 @@
   background: linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 55%, rgba(255,255,255,0.14) 100%);
   -webkit-backdrop-filter: blur(18px) saturate(230%);
   backdrop-filter: blur(18px) saturate(230%);
-  border: 0.5px solid var(--glass-stroke);
+  border: 0.5px solid var(--line);
   box-shadow:
     inset 0 1.5px 1px rgba(255,255,255,0.5),
     inset 0 0 14px rgba(255,255,255,0.2),

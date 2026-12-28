@@ -1,27 +1,34 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useLayoutEffect, useCallback, lazy, Suspense, useRef, type MutableRefObject, type ReactNode } from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
 import type { Book } from './types';
 import { getBooks, createBook, updateBook, deleteBook, getStats, exportBooks, importBooks } from './lib/db';
 import type { Stats } from './lib/db';
 import { isLoggedIn, getUsername, logout, setOnAuthExpired, changePassword } from './lib/auth';
-import { fullSync, startAutoSync, stopAutoSync, onBookChange } from './lib/sync';
+import { fullSync, startAutoSync, stopAutoSync, onBookChange, subscribeSyncStatus } from './lib/sync';
 import BookList from './components/BookList';
 import Dashboard from './components/Dashboard';
 import BottomNav from './components/BottomNav';
 import AuthScreen from './components/AuthScreen';
-import SyncStatus from './components/SyncStatus';
+import AccountSheet from './components/AccountSheet';
+import StatsScreen from './components/Stats';
+import Toasts from './components/Toasts';
+import PushScreen, { useDialogFocus } from './components/PushScreen';
+import { pushOverlay } from './lib/overlayHistory';
+import useToasts from './lib/useToasts';
+import useBookActions from './lib/useBookActions';
 import PullToRefresh from './components/PullToRefresh';
-import { SkeletonHero, SkeletonStats, SkeletonList } from './components/SkeletonCard';
 import AchievementConfetti from './components/AchievementConfetti';
 import BottomSheet from './components/BottomSheet';
-import BookDetailSheet from './components/BookDetailSheet';
+import BookPage from './components/BookPage';
+import type { BookFormDraft } from './components/BookForm';
+import ScreenHeader from './components/ScreenHeader';
+import { SkeletonHome, SkeletonLibrary } from './components/SkeletonCard';
 import { lookupISBN } from './api/bookLookup';
 import { getReadingGoal, setReadingGoal } from './lib/settings';
-import { localDateISO } from './lib/utils';
+import { awardIcon } from './lib/awardIcons';
 
 // Lazy-load heavy components to reduce initial bundle size
-const Achievements = lazy(() => import('./components/Achievements'));
-const ReadingTimeline = lazy(() => import('./components/ReadingTimeline'));
 const Recommendations = lazy(() => import('./components/Recommendations'));
 const BarcodeScanner = lazy(() => import('./components/BarcodeScanner'));
 const BookForm = lazy(() => import('./components/BookForm'));
@@ -29,19 +36,13 @@ const YearInReview = lazy(() => import('./components/YearInReview'));
 
 // ── Loading fallbacks for lazy components ──────────────────────────────
 function PageLoader() {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-      <div style={{ color: 'var(--text2)', fontSize: 11 }}>Loading...</div>
-    </div>
-  );
+  return <div className="app-loader">Loading...</div>;
 }
 
 function ModalLoader() {
   return (
     <div className="modal-overlay">
-      <div className="modal-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 200 }}>
-        <div style={{ color: 'var(--text2)', fontSize: 11 }}>Loading...</div>
-      </div>
+      <div className="modal-box app-loader app-loader--modal">Loading...</div>
     </div>
   );
 }
@@ -53,6 +54,8 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,42 +66,57 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
     try {
       await changePassword(current, newPass);
       setSuccess(true);
-      setTimeout(onClose, 1500);
+      closeTimer.current = setTimeout(onClose, 1500);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to change password');
     } finally { setLoading(false); }
   };
 
+  if (success) return <p className="password-form password-form__done" role="status">Password updated</p>;
+
   return (
-    <div style={{ background: 'var(--glass-3)', backdropFilter: 'blur(var(--blur-3)) saturate(180%)', WebkitBackdropFilter: 'blur(var(--blur-3)) saturate(180%)', border: '1px solid var(--glass-stroke)', boxShadow: 'var(--glass-highlight), var(--glass-shadow)', borderRadius: 'var(--r-xl)', padding: 24, width: '100%', maxWidth: 340 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--gold)' }}>CHANGE PASSWORD</span>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text3)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-      </div>
-      {success ? (
-        <div style={{ textAlign: 'center', padding: '20px 0', color: '#68d391', fontSize: 13 }}>✓ Password updated!</div>
-      ) : (
-        <form onSubmit={handleSubmit}>
-          <label style={{ display: 'block', fontSize: 11, color: 'var(--text2)', marginBottom: 6 }}>Current Password</label>
-          <input type="password" value={current} onChange={e => setCurrent(e.target.value)} required style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)', color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
-          <label style={{ display: 'block', fontSize: 11, color: 'var(--text2)', marginBottom: 6 }}>New Password</label>
-          <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} required minLength={8} style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)', color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
-          <label style={{ display: 'block', fontSize: 11, color: 'var(--text2)', marginBottom: 6 }}>Confirm New Password</label>
-          <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} required style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)', color: 'var(--text)', fontSize: 13, marginBottom: 16, outline: 'none' }} />
-          {error && <div style={{ fontSize: 11, color: '#fc8181', marginBottom: 12 }}>{error}</div>}
-          <button type="submit" disabled={loading} style={{ width: '100%', padding: '12px', background: loading ? 'rgba(201,168,76,0.2)' : 'linear-gradient(135deg, #c9a84c, #b8943f)', border: 'none', borderRadius: 'var(--r-sm)', color: 'var(--bg)', fontSize: 12, fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer' }}>{loading ? 'Updating...' : 'UPDATE PASSWORD'}</button>
-        </form>
-      )}
-    </div>
+    <form className="password-form" onSubmit={handleSubmit}>
+      <label>Current password
+        <input className="input-field" type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} required />
+      </label>
+      <label>New password
+        <input className="input-field" type="password" autoComplete="new-password" value={newPass} onChange={e => setNewPass(e.target.value)} required minLength={8} />
+      </label>
+      <label>Confirm new password
+        <input className="input-field" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} required />
+      </label>
+      {error && <p className="password-form__error" role="alert">{error}</p>}
+      <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Updating...' : 'Update password'}</button>
+    </form>
   );
 }
 
-type Page = 'dashboard' | 'books' | 'recommendations' | 'achievements' | 'timeline';
+/** The add/edit form's layer. Focus stays inside. Escape does nothing and Back asks first, so typed text isn't lost. */
+function FormSheet({ label, typed, onClose, children }: { label: string; typed: MutableRefObject<boolean>; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const latestClose = useRef(onClose);
+  latestClose.current = onClose;
+  useDialogFocus(ref, () => {}, 220);
+  useEffect(() => {
+    let release = () => {};
+    const register = () => {
+      release = pushOverlay(() => {
+        if (!typed.current || window.confirm('Discard what you typed?')) latestClose.current();
+        else register();
+      });
+    };
+    register();
+    return () => release();
+  }, [typed]);
+  return <div ref={ref} tabIndex={-1} className="modal-overlay book-form-overlay" role="dialog" aria-modal="true" aria-label={label}
+    onChange={() => { typed.current = true; }}>{children}</div>;
+}
 
-const PAGE_ORDER: Page[] = ['dashboard', 'books', 'recommendations', 'achievements', 'timeline'];
+type Page = 'dashboard' | 'books' | 'recommendations' | 'stats';
 
-function getSlideDirection(from: Page | null, to: Page): 'left' | 'right' | 'none' {
-  if (!from) return 'none';
+const PAGE_ORDER: Page[] = ['dashboard', 'books', 'recommendations', 'stats'];
+
+function getSlideDirection(from: Page, to: Page): 'left' | 'right' | 'none' {
   const fromIdx = PAGE_ORDER.indexOf(from);
   const toIdx = PAGE_ORDER.indexOf(to);
   if (toIdx > fromIdx) return 'left';  // forward: slide from right
@@ -118,37 +136,37 @@ function getInitialTheme(): 'dark' | 'light' {
 export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
   const [page, setPage] = useState<Page>('dashboard');
-  const [prevPage, setPrevPage] = useState<Page | null>(null);
   const [slideDir, setSlideDir] = useState<'left' | 'right' | 'none'>('none');
-  const [showIOSBanner, setShowIOSBanner] = useState(false);
   const [books, setBooks] = useState<Book[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [readingGoal, setReadingGoalState] = useState(12);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | undefined>();
-  const [initialFormData, setInitialFormData] = useState<any>(undefined);
+  const [initialFormData, setInitialFormData] = useState<BookFormDraft | undefined>(undefined);
   const [initialFormSource, setInitialFormSource] = useState<'scan' | 'recommendation' | null>(null);
   const [formNotice, setFormNotice] = useState<string | null>(null);
+  // Kept here because the form closes for a scan and comes back with what was typed.
+  const formTyped = useRef(false);
   const [showScanner, setShowScanner] = useState(false);
   const [scanLoading, setScanLoading] = useState(false);
-  const [detailBook, setDetailBook] = useState<Book | null>(null);
-  const [libraryFilter, setLibraryFilter] = useState<{ key: number; series?: string; tag?: string } | null>(null);
-  // A series/tag filter from the detail sheet only lasts for that visit to the Library.
+  const [detailBookId, setDetailBookId] = useState<number | null>(null);
+  // Looked up on every render, so the open page is never stale.
+  const detailBook = detailBookId == null ? null : books.find(b => b.id === detailBookId) ?? null;
+  useEffect(() => { if (detailBookId != null && !detailBook) setDetailBookId(null); }, [detailBookId, detailBook]);
+  const [libraryFilter, setLibraryFilter] = useState<{ key: number; series?: string; tag?: string; status?: Book['status'] } | null>(null);
+  // A filter set from elsewhere only lasts for that visit to the Library.
   useEffect(() => { if (page !== 'books') setLibraryFilter(null); }, [page]);
   const [reviewYear, setReviewYear] = useState<number | null>(null);
-  const [showImporting, setShowImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{ imported: number; skipped: number; failed: number } | null>(null);
-  const [showToolsMenu, setShowToolsMenu] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const [prevUnlockedIds, setPrevUnlockedIds] = useState<string[]>([]);
   const [toastAchievement, setToastAchievement] = useState<{ id: string; name: string; icon: string } | null>(null);
   const [confettiTarget, setConfettiTarget] = useState<{ x: number; y: number } | null>(null);
-  const [toastRef, setToastRef] = useState<HTMLDivElement | null>(null);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const toastRef = useRef<HTMLDivElement>(null);
+  // Until the first books arrive, an empty shelf means "not here yet", not "no books".
+  const [firstLoad, setFirstLoad] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { items: toasts, show: showToast, dismiss: dismissToast, reportError } = useToasts();
 
   // Service Worker Registration + update detection
   useEffect(() => {
@@ -164,24 +182,23 @@ export default function App() {
           if (newWorker) {
             newWorker.addEventListener('statechange', () => {
               if (newWorker.state === 'activated' && isUpdate) {
-                setSwUpdateAvailable(true);
+                showToast({ id: 'update', message: 'Update ready', duration: 0,
+                  action: { label: 'Update', onClick: () => window.location.reload() } });
               }
             });
           }
         });
       }).catch(() => {});
     }
-  }, []);
+  }, [showToast]);
 
   const fetchBooks = useCallback(async () => {
     try {
-      const data = await getBooks();
-      setBooks(data);
-      setError(null);
-    } catch (err: any) {
-      setError(err.message);
+      setBooks(await getBooks());
+    } catch (err) {
+      reportError(err);
     }
-  }, []);
+  }, [reportError]);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -192,6 +209,22 @@ export default function App() {
     }
   }, []);
 
+  const applyBook = useCallback((saved: Book) => setBooks(all => all.map(b => b.id === saved.id ? saved : b)), []);
+  const { saveProgress, finishBook, startReading } = useBookActions({
+    applyBook, refreshBooks: fetchBooks, refreshStats: fetchStats, show: showToast, dismiss: dismissToast, reportError,
+  });
+
+  // A finished sync may have brought in changes from another device: show them.
+  useEffect(() => {
+    let seen: number | null = null;
+    return subscribeSyncStatus(status => {
+      if (status.state !== 'idle' || status.lastSyncedAt === seen) return;
+      seen = status.lastSyncedAt;
+      void fetchBooks();
+      void fetchStats();
+    });
+  }, [fetchBooks, fetchStats]);
+
   // Detect new achievement unlocks
   useEffect(() => {
     if (!stats) return;
@@ -201,17 +234,11 @@ export default function App() {
       // Skip toast on initial load — only toast for real mid-session unlocks
       const newlyUnlocked = stats.achievements.find(a => a.id === newIds[0]);
       if (newlyUnlocked) {
-        const iconMap: Record<string, string> = {
-          first_steps: '👶', bookworm: '🐛', speed_reader: '⚡', page_turner: '📖',
-          marathon_reader: '🏃', streak_starter: '🔥', consistent_reader: '📅',
-          rating_enthusiast: '⭐', genre_explorer: '🗺️', century_club: '💯',
-          scholar: '🎓', librarian: '📚', master_library: '👑',
-        };
-        setToastAchievement({ id: newlyUnlocked.id, name: newlyUnlocked.name, icon: iconMap[newlyUnlocked.id] || '🏆' });
+        setToastAchievement({ id: newlyUnlocked.id, name: newlyUnlocked.name, icon: awardIcon(newlyUnlocked.id) });
         // Trigger confetti from the toast element
         setTimeout(() => {
-          if (toastRef) {
-            const rect = toastRef.getBoundingClientRect();
+          if (toastRef.current) {
+            const rect = toastRef.current.getBoundingClientRect();
             setConfettiTarget({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
           }
           // Haptic
@@ -224,7 +251,7 @@ export default function App() {
     setPrevUnlockedIds(prev =>
       prev.length === currentIds.length && prev.every((id, i) => id === currentIds[i]) ? prev : currentIds
     );
-  }, [stats, toastRef, prevUnlockedIds]);
+  }, [stats, prevUnlockedIds]);
 
   // Apply theme class on document
   useEffect(() => {
@@ -235,11 +262,9 @@ export default function App() {
       root.classList.remove('light');
     }
     localStorage.setItem(THEME_KEY, theme);
-    // The status bar takes this colour; match the header in either theme.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f8f6f1' : '#0d1120');
+    // The status bar takes this colour; match the page in either theme.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#0b0b0d');
   }, [theme]);
-
-  const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark');
 
   // ── Auth state ────────────────────────────────────────────────────────
   const [authChecked, setAuthChecked] = useState(false);
@@ -270,12 +295,14 @@ export default function App() {
   }, []);
 
   const handleAuthenticated = useCallback(async () => {
+    setFirstLoad(true);
     setIsAuthenticated(true);
     setUsername(getUsername());
     await fullSync(); // Wait for initial sync before starting auto-poll
     startAutoSync(60_000);
     // Fetch books/stats after auth so the main app has data
     await Promise.all([fetchBooks(), fetchStats()]);
+    setFirstLoad(false);
   }, [fetchBooks, fetchStats]);
 
   const handleOfflineMode = useCallback(() => {
@@ -290,21 +317,26 @@ export default function App() {
     logout();
     setIsAuthenticated(false);
     setUsername(null);
-  }, []);
+    setDetailBookId(null);
+    // Their Undo belongs to the account that just left.
+    dismissToast('progress');
+    dismissToast('finish');
+  }, [dismissToast]);
 
   useEffect(() => {
     Promise.all([fetchBooks(), fetchStats()]).finally(() => {
-      setLoading(false);
-      setIsInitialLoad(false);
+      setFirstLoad(false);
     });
   }, [fetchBooks, fetchStats]);
 
-  // iOS Install Banner Detection
+  // Install hint on iOS
   useEffect(() => {
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
-    setShowIOSBanner(isIOS && !isStandalone && !localStorage.getItem('booktracker_install_dismissed'));
-  }, []);
+    if (isIOS && !isStandalone && !localStorage.getItem('booktracker_install_dismissed')) {
+      showToast({ id: 'install', message: 'Add to your Home Screen from the Share menu', duration: 0 });
+    }
+  }, [showToast]);
 
   // ── iOS Safari Keyboard Fix ─────────────────────────────────────────────
   // iOS Safari doesn't always restore viewport height when the keyboard dismisses.
@@ -331,38 +363,20 @@ export default function App() {
     };
   }, []);
 
-  // Close tools menu on outside click
-  useEffect(() => {
-    if (!showToolsMenu) return;
-    const handler = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest('[data-tools-menu]') || target.closest('[data-tools-toggle]')) return;
-      setShowToolsMenu(false);
-    };
-    const id = setTimeout(() => document.addEventListener('click', handler), 0);
-    return () => { clearTimeout(id); document.removeEventListener('click', handler); };
-  }, [showToolsMenu]);
-
-  // Clamp ticker scroll — prevent manual scroll into blank zone
-  useEffect(() => {
-    const el = document.querySelector('.ticker-wrap') as HTMLElement;
-    if (!el) return;
-    const maxScroll = () => el.scrollWidth - el.clientWidth;
-    const clamp = () => {
-      if (el.scrollLeft > maxScroll() * 0.98) {
-        el.scrollLeft = 0;
-      }
-    };
-    el.addEventListener('scroll', clamp, { passive: true });
-    return () => el.removeEventListener('scroll', clamp);
-  }, []);
+  // Each tab starts at its top. The browser must not restore an older position when Back
+  // closes a page over another tab.
+  useLayoutEffect(() => {
+    window.history.scrollRestoration = 'manual';
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [page]);
 
   // Page navigation with transition direction
   const navigateTo = useCallback((newPage: Page) => {
     setSlideDir(getSlideDirection(page, newPage));
-    setPrevPage(page);
     setPage(newPage);
   }, [page]);
+
+  const openBook = (book: Book) => setDetailBookId(book.id ?? null);
 
   // Errors reach BookForm, which shows them inside the modal.
   const handleCreateBook = async (data: any) => {
@@ -392,12 +406,13 @@ export default function App() {
       await deleteBook(id);
       await fetchBooks();
       await fetchStats();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      reportError(err);
     }
   };
 
   const handleAddBook = () => {
+    formTyped.current = false;
     setEditingBook(undefined);
     setInitialFormData(undefined);
     setInitialFormSource(null);
@@ -405,10 +420,10 @@ export default function App() {
     setShowForm(true);
   };
 
-  const handleRecommendationAdd = (data: Partial<import('./types').Book>) => {
+  const handleRecommendationAdd = (data: Partial<Book>) => {
+    formTyped.current = false;
     setEditingBook(undefined);
-    setDetailBook(null);
-    setInitialFormData(data as any);
+    setInitialFormData({ ...data, author: data.author ?? '' });
     setInitialFormSource('recommendation');
     setFormNotice(null);
     setShowForm(true);
@@ -422,6 +437,7 @@ export default function App() {
   };
 
   const handleEditBook = (book: Book) => {
+    formTyped.current = false;
     setEditingBook(book);
     setInitialFormData(undefined);
     setInitialFormSource(null);
@@ -429,40 +445,44 @@ export default function App() {
     setShowForm(true);
   };
 
+  const closeForm = () => { setShowForm(false); setEditingBook(undefined); setInitialFormData(undefined); };
+
   const handleScanDetected = async (isbn: string) => {
     setShowScanner(false);
     setScanLoading(true);
-    setError(null);
+    dismissToast('error');
     try {
       const result = await lookupISBN(isbn);
       if (result) {
-        const bookData = {
+        const found: BookFormDraft = {
           title: result.title,
           author: result.author,
-          date_finished: localDateISO(),
           pages: result.pages,
           genre: result.genre,
           cover_url: result.coverUrl,
           description: result.description,
           language: result.language,
-          rating: null,
           isbn: result.isbn,
           openlibrary_key: result.key,
           series: result.series ?? null,
           series_index: result.seriesIndex ?? null,
         };
-        setInitialFormData(bookData);
+        // What was typed before scanning stays, unless the scan knows better.
+        setInitialFormData(draft => {
+          const merged: BookFormDraft = { ...draft, ...Object.fromEntries(Object.entries(found).filter(([, value]) => value)) };
+          if (draft?.seriesEdited) { merged.series = draft.series; merged.series_index = draft.series_index; }
+          if (draft?.genreEdited && draft.genre) merged.genre = draft.genre;
+          return merged;
+        });
         setInitialFormSource('scan');
         setFormNotice(null);
         setShowForm(true);
       } else {
-        setInitialFormData(undefined);
         setInitialFormSource(null);
         setFormNotice(`ISBN ${isbn} wasn't found. Enter the details below.`);
         setShowForm(true);
       }
     } catch {
-      setInitialFormData(undefined);
       setInitialFormSource(null);
       setFormNotice("Book lookup failed. Enter the details below.");
       setShowForm(true);
@@ -480,47 +500,28 @@ export default function App() {
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    setShowImporting(true);
-    setImportResult(null);
+    showToast({ id: 'import', message: 'Importing…', duration: 0 });
     try {
-      const result = await importBooks(file);
-      setImportResult(result);
+      const { imported, skipped, failed } = await importBooks(file);
+      showToast({ id: 'import', duration: failed ? 0 : 5000,
+        message: `Imported ${imported} ${imported === 1 ? 'book' : 'books'}${skipped ? `, skipped ${skipped}` : ''}${failed ? `, failed ${failed}` : ''}` });
       await fetchBooks();
       await fetchStats();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      dismissToast('import');
+      reportError(err);
     } finally {
-      setShowImporting(false);
       // Reset input so same file can be re-selected
-      e.target.value = '';
+      input.value = '';
     }
   };
 
-  if (loading) {
-    return (
-      <div className="loading-screen">
-        <div className="loading-text">
-          <span className="live-dot" />
-          Loading...
-        </div>
-      </div>
-    );
-  }
+  if (!authChecked) return null;
 
   // ── Auth gate ─────────────────────────────────────────────────────────
-  if (!authChecked) {
-    return (
-      <div className="loading-screen">
-        <div className="loading-text">
-          <span className="live-dot" />
-          Loading...
-        </div>
-      </div>
-    );
-  }
-
   if (!isAuthenticated) {
     return (
       <AuthScreen
@@ -530,303 +531,125 @@ export default function App() {
     );
   }
 
+  const waitingForBooks = firstLoad && !books.length;
+
   return (
-    <div style={{ background: 'transparent', minHeight: '100dvh', color: 'var(--text)', fontFamily: 'var(--font-ui)', position: 'relative' }}>
-
-      {/* ── HEADER ── */}
-      <div className="site-top">
-        <header className="site-header">
-          {/* Logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="logo-mark">📚</div>
-            <div className="logo-text">Book Tracker</div>
-          </div>
-
-          {/* Right side — tools menu */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {/* Sync status indicator */}
-            <SyncStatus />
-
-            {/* Scan button — primary action */}
-            <button
-              onClick={() => setShowScanner(true)}
-              className="btn-gold"
-              title="Scan barcode"
-            >
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="3" width="4" height="5" rx="1"/>
-                <rect x="17" y="3" width="4" height="5" rx="1"/>
-                <rect x="3" y="16" width="4" height="5" rx="1"/>
-                <rect x="17" y="16" width="4" height="5" rx="1"/>
-                <line x1="7" y1="12" x2="17" y2="12"/>
-                <line x1="12" y1="5" x2="12" y2="19"/>
-              </svg>
-              Scan
-            </button>
-
-            {/* Tools dropdown */}
-            <button
-              data-tools-toggle
-              className="btn-circle"
-              onClick={(e) => { e.stopPropagation(); setShowToolsMenu(!showToolsMenu); }}
-              aria-label="Tools"
-              title="Tools"
-            >
-              ⋮
-            </button>
-            {showToolsMenu && (
-              <div data-tools-menu className="glass-menu" style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 12, zIndex: 100, minWidth: 180, maxWidth: 'calc(100vw - 24px)' }}>
-                <button
-                  onClick={() => { toggleTheme(); setShowToolsMenu(false); }}
-                  className="glass-menu-item"
-                >
-                  {theme === 'dark' ? '☀️ Light mode' : '🌙 Dark mode'}
-                </button>
-                <button
-                  onClick={() => { handleExport(); setShowToolsMenu(false); }}
-                  className="glass-menu-item"
-                >
-                  ↓ Export JSON
-                </button>
-                <button
-                  onClick={() => { handleImportClick(); setShowToolsMenu(false); }}
-                  className="glass-menu-item"
-                >
-                  ↑ Import JSON
-                </button>
-                <button
-                  onClick={() => { setShowChangePassword(true); setShowToolsMenu(false); }}
-                  className="glass-menu-item"
-                >
-                  🔑 Change Password
-                </button>
-                <button
-                  onClick={() => { handleLogout(); setShowToolsMenu(false); }}
-                  className="glass-menu-item"
-                  style={{ color: 'var(--red)' }}
-                >
-                  ↩ Log out {username ? `(${username})` : ''}
-                </button>
-              </div>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              style={{ display: 'none' }}
-              onChange={handleImportFile}
-            />
-          </div>
-        </header>
-      </div>
-
-      {/* ── ERROR ── */}
-      {error && (
-        <div className="banner-error">
-          <span>{error}</span>
-          <button onClick={() => setError(null)} className="banner-close">×</button>
+    <div className="app-shell">
+      <input ref={fileInputRef} type="file" accept=".json" hidden onChange={handleImportFile} />
+      <Toasts items={toasts} onDismiss={dismissToast} />
+      <AccountSheet open={showAccount} onClose={() => setShowAccount(false)} username={username}
+        theme={theme} onTheme={setTheme} onExport={handleExport} onImport={handleImportClick}
+        onChangePassword={() => { setShowAccount(false); setShowChangePassword(true); }}
+        onLogout={() => { setShowAccount(false); handleLogout(); }} />
+      <main className="page-container">
+        <div key={page} className={`page-slide-${slideDir}`}>
+          {page === 'dashboard' && (waitingForBooks ? (
+            <SkeletonHome />
+          ) : (
+            <PullToRefresh onRefresh={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}>
+              <Dashboard books={books} readingGoal={readingGoal}
+                onSaveGoal={async goal => { setReadingGoalState(await setReadingGoal(goal)); }}
+                onAddBook={handleAddBook} onBookClick={openBook} onSaveProgress={saveProgress} onFinishBook={finishBook}
+                onOpenLibrary={status => { setLibraryFilter({ key: Date.now(), status }); navigateTo('books'); }}
+                onOpenStats={() => navigateTo('stats')} onOpenAccount={() => setShowAccount(true)} />
+            </PullToRefresh>
+          ))}
+          {page === 'books' && (waitingForBooks ? (
+            <SkeletonLibrary />
+          ) : (
+            <PullToRefresh onRefresh={fetchBooks}>
+              <BookList books={books} onDelete={handleDeleteBook} onOpenDetail={openBook}
+                onRefresh={fetchBooks} onAddBook={handleAddBook} initialFilter={libraryFilter} />
+            </PullToRefresh>
+          ))}
+          {page === 'recommendations' && <ErrorBoundary><Suspense fallback={<PageLoader />}>
+            <Recommendations books={books} onAddBook={handleRecommendationAdd} onQuickAdd={handleRecommendationQuickAdd}
+              onOpenAccount={() => setShowAccount(true)} />
+          </Suspense></ErrorBoundary>}
+          {page === 'stats' && (waitingForBooks ? (
+            <div aria-busy="true"><ScreenHeader title="Stats" /><PageLoader /></div>
+          ) : <ErrorBoundary><StatsScreen stats={stats} books={books} readingGoal={readingGoal}
+            onBookClick={openBook} onOpenYearReview={setReviewYear} onOpenAccount={() => setShowAccount(true)} onAddBook={handleAddBook} /></ErrorBoundary>)}
         </div>
-      )}
-
-      {/* ── PWA UPDATE BANNER ── */}
-      {swUpdateAvailable && (
-        <div className="banner-success" style={{ background: 'rgba(201,168,76,0.12)', borderColor: 'rgba(201,168,76,0.3)' }}>
-          <span style={{ color: 'var(--gold)' }}>🔄 New version available</span>
-          <button
-            onClick={() => { setSwUpdateAvailable(false); window.location.reload(); }}
-            style={{ background: 'rgba(201,168,76,0.15)', border: '1px solid rgba(201,168,76,0.3)', borderRadius: 'var(--r-pill)', padding: '2px 10px', color: 'var(--gold)', cursor: 'pointer', fontSize: 11, fontFamily: 'var(--font-ui)' }}
-          >
-            Update
-          </button>
-          <button onClick={() => setSwUpdateAvailable(false)} className="banner-close">×</button>
-        </div>
-      )}
-
-      {/* ── IMPORT RESULT ── */}
-      {importResult && !showImporting && (
-        <div className="banner-success">
-          <span>✓ Imported {importResult.imported} books{importResult.skipped > 0 ? `, skipped ${importResult.skipped}` : ''}{importResult.failed > 0 ? `, failed ${importResult.failed}` : ''}</span>
-          <button onClick={() => setImportResult(null)} className="banner-close">×</button>
-        </div>
-      )}
-
-      {/* ── IMPORTING OVERLAY ── */}
-      {showImporting && (
-        <div className="banner-importing">
-          <div className="banner-spinner" />
-          Importing books...
-        </div>
-      )}
-
-      {/* ── CONTENT ── */}
-      <div className="page-container">
-        {page === 'dashboard' && (
-          <div key={prevPage ?? 'dashboard'} className={`page-slide-${slideDir}`}>
-            {isInitialLoad && !stats ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                <SkeletonHero />
-                <SkeletonStats />
-                <SkeletonList count={4} />
-              </div>
-            ) : (
-              <PullToRefresh onRefresh={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}>
-                <Dashboard stats={stats} books={books} readingGoal={readingGoal} onSaveGoal={async goal => { setReadingGoalState(await setReadingGoal(goal)); }} onAddBook={handleAddBook} onBookClick={(b: any) => setDetailBook(b)} onNavigate={navigateTo} onOpenYearReview={setReviewYear} />
-              </PullToRefresh>
-            )}
-          </div>
-        )}
-        {page === 'books' && (
-          <div key={prevPage ?? 'books'} className={`page-slide-${slideDir}`}>
-            {isInitialLoad && books.length === 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className="skeleton" style={{ width: 120, height: 18, borderRadius: 'var(--r-sm)' }} />
-                  <div className="skeleton" style={{ width: 70, height: 32, borderRadius: 'var(--r-sm)' }} />
-                </div>
-                <SkeletonList count={5} />
-              </div>
-            ) : (
-              <PullToRefresh onRefresh={fetchBooks}>
-                <BookList books={books} onDelete={handleDeleteBook} onOpenDetail={setDetailBook} onRefresh={fetchBooks} initialFilter={libraryFilter} />
-              </PullToRefresh>
-            )}
-          </div>
-        )}
-        {page === 'recommendations' && (
-          <div key={prevPage ?? 'recommendations'} className={`page-slide-${slideDir}`}>
-            <ErrorBoundary><Suspense fallback={<PageLoader />}><Recommendations books={books} onAddBook={handleRecommendationAdd} onQuickAdd={handleRecommendationQuickAdd} /></Suspense></ErrorBoundary>
-          </div>
-        )}
-        {page === 'achievements' && stats && (
-          <div key={prevPage ?? 'achievements'} className={`page-slide-${slideDir}`}>
-            <ErrorBoundary><Suspense fallback={<PageLoader />}><Achievements stats={stats} /></Suspense></ErrorBoundary>
-          </div>
-        )}
-        {page === 'timeline' && (
-          <div key={prevPage ?? 'timeline'} className={`page-slide-${slideDir}`}>
-            <ErrorBoundary><Suspense fallback={<PageLoader />}><ReadingTimeline books={books} /></Suspense></ErrorBoundary>
-          </div>
-        )}
-      </div>
-
-      {/* ── FLOATING ACTION BUTTON ── */}
-      <button
-        onClick={handleAddBook}
-        className="fab"
-        title="Add book"
-        aria-label="Add book"
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      </button>
+      </main>
 
       {/* ── CHANGE PASSWORD MODAL ── */}
-      {showChangePassword && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.42)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
-        </div>
-      )}
+      <BottomSheet open={showChangePassword} onClose={() => setShowChangePassword(false)} title="Change password">
+        <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
+      </BottomSheet>
 
       {/* ── BOTTOM NAV ── */}
       {reviewYear !== null && (
         <ErrorBoundary><Suspense fallback={<PageLoader />}><YearInReview books={books} initialYear={reviewYear} onClose={() => setReviewYear(null)} /></Suspense></ErrorBoundary>
       )}
-      <BottomNav currentPage={page} onNavigate={navigateTo} />
+      <BottomNav currentPage={page} onNavigate={navigateTo} onAdd={handleAddBook} />
 
       {/* ── BOOK FORM MODAL ── */}
-      {showForm && (
+      {showForm && createPortal(
         <ErrorBoundary>
         <Suspense fallback={<ModalLoader />}>
-          <div className="modal-overlay">
-            <div className="modal-box">
-              <div className="modal-header">
-                <span className="modal-title">
-                  {editingBook ? 'Edit Book' : 'Add Book'}
-                </span>
-                <button
-                  aria-label="Close"
-                  onClick={() => { setShowForm(false); setEditingBook(undefined); setInitialFormData(undefined); }}
-                  className="banner-close"
-                >×</button>
+          <FormSheet label={editingBook ? 'Edit book' : 'Add book'} typed={formTyped} onClose={closeForm}>
+            <div className="modal-box book-form-box">
+              <div className="modal-header book-form-header">
+                <button type="button" className="book-form-cancel" onClick={closeForm}>Cancel</button>
+                <span className="modal-title">{editingBook ? 'Edit book' : 'Add book'}</span>
               </div>
-              <div style={{ padding: '16px 16px 20px' }}>
+              <div className="book-form-body">
                 {initialFormSource === 'scan' && !formNotice && !editingBook && (
-                  <div className="auto-fill-hint">
-                    ✓ Auto-filled from ISBN scan
-                  </div>
+                  <p className="auto-fill-hint">Filled in from the barcode</p>
                 )}
                 <BookForm
                   book={editingBook}
                   initialData={!editingBook ? initialFormData : undefined}
                   notice={formNotice}
                   tagSuggestions={[...new Set(books.flatMap(b => b.tags ?? []))].sort()}
+                  onScan={editingBook ? undefined : draft => { setInitialFormData(draft); setInitialFormSource(null); setFormNotice(null); setShowForm(false); setShowScanner(true); }}
                   onSave={editingBook ? handleUpdateBook : handleCreateBook}
-                  onCancel={() => { setShowForm(false); setEditingBook(undefined); setInitialFormData(undefined); }}
+                  onCancel={closeForm}
                 />
               </div>
             </div>
-          </div>
+          </FormSheet>
         </Suspense>
-        </ErrorBoundary>
+        </ErrorBoundary>, document.body
       )}
 
-      {/* ── BOOK DETAIL BOTTOM SHEET ── */}
-      <BottomSheet
-        open={!!detailBook}
-        onClose={() => setDetailBook(null)}
-      >
-        {detailBook && (
-          <BookDetailSheet
-            book={detailBook}
-            openLibraryKey={detailBook.openlibrary_key ?? undefined}
-            onSaveProgress={async page => {
-              const updated = await updateBook(detailBook.id!, { current_page: page });
-              setDetailBook(updated);
-              await fetchBooks();
-              return updated;
-            }}
-            onMarkFinished={async () => {
-              const updated = await updateBook(detailBook.id!, { status: 'finished', date_finished: localDateISO() });
-              setDetailBook(updated);
-              await fetchBooks();
-              await fetchStats();
-              return updated;
-            }}
-            onReread={async updated => { setDetailBook(updated); await fetchBooks(); await fetchStats(); }}
-            onOpenSeries={series => { setLibraryFilter({ key: Date.now(), series }); setDetailBook(null); navigateTo('books'); }}
-            onOpenTag={tag => { setLibraryFilter({ key: Date.now(), tag }); setDetailBook(null); navigateTo('books'); }}
-            onEdit={() => { setDetailBook(null); handleEditBook(detailBook); }}
-            onDelete={() => { if (detailBook.id != null) handleDeleteBook(detailBook.id); setDetailBook(null); }}
-            onClose={() => setDetailBook(null)}
-            onAddBook={handleRecommendationAdd}
-          />
-        )}
-      </BottomSheet>
+      {/* One page per book: a tap on another while this one slides away must not close the new one. */}
+      <PushScreen key={detailBookId} open={!!detailBook} onClose={() => setDetailBookId(null)} label={detailBook?.title ?? 'Book'}>
+        {detailBook && <BookPage book={detailBook} openLibraryKey={detailBook.openlibrary_key ?? undefined}
+          onSaveProgress={page => saveProgress(detailBook, page)} onMarkFinished={() => finishBook(detailBook)}
+          onStartReading={() => startReading(detailBook)}
+          onReread={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}
+          onOpenSeries={series => { setLibraryFilter({ key: Date.now(), series }); setDetailBookId(null); navigateTo('books'); }}
+          onOpenTag={tag => { setLibraryFilter({ key: Date.now(), tag }); setDetailBookId(null); navigateTo('books'); }}
+          onEdit={() => handleEditBook(detailBook)}
+          onDelete={() => { if (detailBook.id != null) void handleDeleteBook(detailBook.id); }}
+          onAddBook={handleRecommendationAdd} />}
+      </PushScreen>
 
       {/* ── BARCODE SCANNER ── */}
-      {showScanner && (
+      {showScanner && createPortal(
         <ErrorBoundary>
         <Suspense fallback={<ModalLoader />}>
-          <BarcodeScanner onDetected={handleScanDetected} onClose={() => setShowScanner(false)} />
+          <BarcodeScanner onDetected={handleScanDetected} onClose={() => { setShowScanner(false); setShowForm(true); }} />
         </Suspense>
-        </ErrorBoundary>
+        </ErrorBoundary>, document.body
       )}
 
       {/* ── SCAN LOADING ── */}
-      {scanLoading && (
-        <div className="scan-overlay">
+      {scanLoading && createPortal(
+        <div className="scan-overlay" role="status">
           <div className="scan-overlay-inner">
-            <div style={{ color: 'var(--gold)', fontSize: 11, marginBottom: 12 }}>Looking up ISBN...</div>
-            <div style={{ width: 120, height: 2, background: 'var(--fill-2)', borderRadius: 'var(--r-pill)', overflow: 'hidden' }}>
-              <div style={{ height: '100%', background: 'var(--gold)', borderRadius: 'var(--r-pill)', animation: 'scanBar 1.5s ease-in-out infinite', width: '60%' }} />
-            </div>
+            <div className="scan-overlay-text">Looking up ISBN...</div>
+            <div className="scan-overlay-track" aria-hidden="true"><div className="scan-overlay-bar" /></div>
           </div>
-        </div>
+        </div>, document.body
       )}
 
       {/* ── ACHIEVEMENT TOAST ── */}
-      {toastAchievement && (
+      {toastAchievement && createPortal(
         <div
-          ref={el => { setToastRef(el); }}
+          ref={toastRef}
           className="achievement-toast"
           onClick={() => setToastAchievement(null)}
         >
@@ -835,100 +658,18 @@ export default function App() {
             <div className="achievement-toast-label">Achievement unlocked!</div>
             <div className="achievement-toast-name">{toastAchievement.name}</div>
           </div>
-          <button className="achievement-toast-close" onClick={(e) => { e.stopPropagation(); setToastAchievement(null); }}>×</button>
-        </div>
+          <button type="button" className="achievement-toast-close" aria-label="Close" onClick={(e) => { e.stopPropagation(); setToastAchievement(null); }}>×</button>
+        </div>, document.body
       )}
 
       {/* ── CONFETTI ── */}
-      {confettiTarget && (
+      {confettiTarget && createPortal(
         <AchievementConfetti
           x={confettiTarget.x}
           y={confettiTarget.y}
           onComplete={() => setConfettiTarget(null)}
-        />
+        />, document.body
       )}
-
-      {/* ── iOS INSTALL BANNER ── */}
-      {showIOSBanner && (
-        <div className="ios-banner">
-          <div className="ios-banner-icon">📱</div>
-          <div className="ios-banner-body">
-            <div className="ios-banner-title">Install Book Tracker</div>
-            <div className="ios-banner-sub">
-              Tap <span style={{ color: 'var(--gold)' }}>Share, then Add to Home Screen</span>
-            </div>
-          </div>
-          <button
-            onClick={() => { localStorage.setItem('booktracker_install_dismissed', '1'); setShowIOSBanner(false); }}
-            className="ios-banner-dismiss"
-            aria-label="Dismiss"
-          >×</button>
-        </div>
-      )}
-
-      <style>{`
-        @keyframes scanBar {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(280%); }
-        }
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-        /* ── Page slide transitions ── */
-        .page-slide-left {
-          animation: slideInLeft 0.25s ease-out forwards;
-        }
-        .page-slide-right {
-          animation: slideInRight 0.25s ease-out forwards;
-        }
-        @keyframes slideInLeft {
-          from { opacity: 0; transform: translateX(24px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
-        @keyframes slideInRight {
-          from { opacity: 0; transform: translateX(-24px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
-        /* ── Skeleton shimmer ── */
-        .skeleton {
-          background: linear-gradient(
-            90deg,
-            var(--border) 25%,
-            var(--fill-2) 50%,
-            var(--border) 75%
-          );
-          background-size: 200% 100%;
-          animation: shimmer 1.4s ease-in-out infinite;
-          border-radius: var(--r-sm);
-        }
-        @keyframes shimmer {
-          0%   { background-position: 200% 0; }
-          100% { background-position: -200% 0; }
-        }
-        .skeleton-card {
-          background: var(--glass-1);
-          border: 1px solid var(--glass-stroke);
-          box-shadow: var(--glass-highlight);
-          border-radius: var(--r-md);
-          padding: 14px 16px;
-        }
-        .skeleton-cover { width: 48px; height: 72px; border-radius: var(--r-xs); flex-shrink: 0; }
-        .skeleton-title { width: 70%; height: 14px; }
-        .skeleton-author { width: 45%; height: 11px; }
-        .skeleton-meta { width: 55%; height: 10px; }
-        .skeleton-stars { width: 60px; height: 12px; }
-        .skeleton-btn { width: 36px; height: 28px; border-radius: var(--r-sm); }
-        /* ── Reduced motion ── */
-        @media (prefers-reduced-motion: reduce) {
-          .page-slide-left,
-          .page-slide-right,
-          .skeleton {
-            animation: none !important;
-          }
-        }
-      `}</style>
     </div>
   );
 }
-
-// ── Error Boundary — catches crashes in lazy-loaded components ──

@@ -1,107 +1,48 @@
 import { useState, useEffect } from 'react';
 import { getSyncStatus, subscribeSyncStatus, type SyncStatus } from '../lib/sync';
+import Icon from './Icon';
 
-export default function SyncStatusIndicator() {
-  const [status, setStatus] = useState<SyncStatus>(getSyncStatus());
-  const [showTooltip, setShowTooltip] = useState(false);
+export function formatSyncTime(ts: number | null): string {
+  if (!ts) return 'Never';
+  const diff = Math.round((Date.now() - ts) / 1000);
+  if (diff < 60) return 'Just now';
+  if (diff < 3600) return `${Math.round(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.round(diff / 3600)}h ago`;
+  return new Date(ts).toLocaleDateString();
+}
 
+export function useSyncStatus(): SyncStatus {
+  const [status, setStatus] = useState<SyncStatus>(getSyncStatus);
   useEffect(() => {
+    setStatus(getSyncStatus()); // it may have changed between render and subscribe
     return subscribeSyncStatus(setStatus);
   }, []);
+  return status;
+}
 
-  const formatTime = (ts: number | null): string => {
-    if (!ts) return 'Never';
-    const d = new Date(ts);
-    const now = Date.now();
-    const diff = Math.round((now - ts) / 1000);
-    if (diff < 60) return 'Just now';
-    if (diff < 3600) return `${Math.round(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.round(diff / 3600)}h ago`;
-    return d.toLocaleDateString();
-  };
-
-  const getIcon = (): string => {
-    switch (status.state) {
-      case 'syncing': return '⟳';
-      case 'error': return '⚠';
-      case 'offline': return '⚠';
-      default: return '✓';
-    }
-  };
-
-  const getColor = (): string => {
-    switch (status.state) {
-      case 'syncing': return 'var(--gold)';
-      case 'error': return '#fc8181';
-      case 'offline': return '#fc8181';
-      default: return '#68d391';
-    }
-  };
-
-  const getLabel = (): string => {
-    switch (status.state) {
-      case 'syncing': return 'Syncing...';
-      case 'error': return 'Sync error';
-      case 'offline': return 'Offline';
-      default: return 'Synced';
-    }
-  };
+/** Nothing while all is well; offline or a failing sync shows a button with the details. */
+export default function SyncStatusIndicator() {
+  const status = useSyncStatus();
+  const [showDetails, setShowDetails] = useState(false);
+  const failing = status.state === 'offline' || status.state === 'error';
+  useEffect(() => { if (!failing) setShowDetails(false); }, [failing]);
+  if (!failing) return null;
+  const label = status.state === 'offline' ? 'Offline' : 'Sync error';
 
   return (
-    <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-      <button
-        onClick={() => setShowTooltip(!showTooltip)}
-        onBlur={() => setShowTooltip(false)}
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          padding: '4px 6px',
-          fontSize: 14,
-          lineHeight: 1,
-          color: getColor(),
-          animation: status.state === 'syncing' ? 'syncSpin 1.2s linear infinite' : 'none' }}
-        title={`${getLabel()} — Last sync: ${formatTime(status.lastSyncedAt)}`}
-      >
-        {getIcon()}
+    <div className="sync-status">
+      <button type="button" className="header-button sync-status__button" aria-label={label} aria-expanded={showDetails}
+        title={`${label}. Last sync: ${formatSyncTime(status.lastSyncedAt)}`}
+        onClick={() => setShowDetails(!showDetails)} onBlur={() => setShowDetails(false)}>
+        <Icon name="offline" size={21} />
       </button>
-
-      {showTooltip && (
-        <div style={{
-          position: 'absolute',
-          top: '100%',
-          right: 0,
-          marginTop: 6,
-          background: 'var(--glass-menu)',
-          border: '1px solid var(--glass-stroke)',
-          borderRadius: 'var(--r-lg)',
-          padding: '10px 14px',
-          minWidth: 180,
-          zIndex: 200,
-          boxShadow: 'var(--glass-highlight), var(--glass-shadow)' }}>
-          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 6 }}>
-            Sync Status
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text)', marginBottom: 4 }}>
-            {getLabel()}
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>
-            Last sync: {formatTime(status.lastSyncedAt)}
-          </div>
-          {status.errorMessage && (
-            <div style={{ fontSize: 11, color: '#fc8181', marginTop: 6 }}>
-              {status.errorMessage}
-            </div>
-          )}
+      {showDetails && (
+        <div className="sync-status__details" role="status">
+          <strong>{label}</strong>
+          <span>Last sync: {formatSyncTime(status.lastSyncedAt)}</span>
+          {status.errorMessage && <span className="sync-status__error">{status.errorMessage}</span>}
         </div>
       )}
-
-      <style>{`
-        @keyframes syncSpin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
     </div>
   );
 }

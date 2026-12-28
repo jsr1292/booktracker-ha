@@ -27,7 +27,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
             onClick={() => this.setState({ hasError: false, message: '' })}
             style={{
               marginTop: 8, padding: '8px 20px', background: 'var(--fill-1)',
-              color: 'var(--text)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-pill)',
+              color: 'var(--text)', border: '1px solid var(--line)', borderRadius: 'var(--r-pill)',
               fontSize: 13, cursor: 'pointer' }}
           >
             Try again

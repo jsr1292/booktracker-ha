@@ -34,7 +34,7 @@ export function velocityFrom(history: { t: number; x: number }[], now: number, w
   return b.t === a.t ? 0 : ((b.x - a.x) / (b.t - a.t)) * 1000;
 }
 
-export interface SpringState {
+interface SpringState {
   x: number;
   v: number;
 }

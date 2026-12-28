@@ -1,0 +1,61 @@
+.ds { display: flex; flex-direction: column; gap: 16px; }
+.ds-panel { display: flex; flex-direction: column; gap: 20px; }
+.ds-search { position: relative; }
+.ds-search > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text2); pointer-events: none; }
+.ds-search .ds-search__input { min-height: 44px; padding-left: 40px; padding-right: 8px; border-color: transparent; -webkit-appearance: none; appearance: none; }
+.ds-search .ds-search__spinner { position: absolute; right: 14px; top: calc(50% - 7px); }
+.ds-search .ds-search__input:not(:placeholder-shown) { padding-right: 40px; }
+.ds-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--fill-2); border-top-color: var(--text); border-radius: 50%; animation: spin .6s linear infinite; }
+
+.ds-tabs { display: flex; gap: 20px; margin-block: -6px; }
+.ds-tab { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text2); font-size: 15px; font-weight: 500; cursor: pointer; }
+.ds-tab span { position: relative; }
+.ds-tab[aria-pressed="true"] { color: var(--text); font-weight: 650; }
+.ds-tab[aria-pressed="true"] span::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: -8px; height: 2px; border-radius: 2px; background: var(--gold); }
+
+/* One line that scrolls on phones; wraps where there is no touch to scroll it with. */
+.ds-chips { display: flex; gap: 8px; overflow-x: auto; margin-inline: -20px; padding-inline: 20px; }
+.ds-chip { flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text2); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ds-chip[aria-pressed="true"] { background: var(--fill-2); color: var(--text); font-weight: 600; }
+@media (min-width: 600px) { .ds-chips { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; } }
+
+.ds-status { font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
+.ds-message { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; text-align: center; font-size: 15px; color: var(--text2); }
+.ds-message h2 { font-size: 17px; color: var(--text); }
+
+.ds-section { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.ds-section h2 { min-width: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.ds-section span { flex-shrink: 0; font-size: 13px; color: var(--text2); }
+
+.ds-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 15px; }
+@media (min-width: 480px) { .ds-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); } }
+.ds-cell { position: relative; min-width: 0; }
+.ds-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+/* The author is right below the cover; on a drawn cover it would sit under the add button. */
+.ds-cell .ds-open .book-cover__author { display: none; }
+.ds-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; margin-top: 7px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.ds-author { display: block; margin-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--text2); }
+.ds-rating { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.ds-star { display: inline-flex; color: var(--gold); }
+.ds-star svg { fill: currentColor; }
+.ds-readers { display: inline-flex; align-items: center; gap: 3px; }
+.ds-star ~ .ds-readers { margin-left: 5px; }
+
+/* Lies over the cover (same 2:3 box), so the button stays at its lower right at any width. */
+.ds-corner { position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 2 / 3; pointer-events: none; }
+.ds-add { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); pointer-events: auto; cursor: pointer; }
+.ds-add > span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--bar); box-shadow: 0 2px 8px rgba(0,0,0,.28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.ds-add:disabled { cursor: default; }
+.ds-error { margin-top: 4px; font-size: 12px; color: var(--red); overflow-wrap: anywhere; }
+
+.ds-detail { display: flex; flex-direction: column; gap: 14px; padding: 0 20px 24px; }
+.ds-detail__head { display: flex; gap: 14px; }
+.ds-detail .ds-detail__cover { width: 80px; flex-shrink: 0; align-self: flex-start; }
+.ds-detail__facts { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
+.ds-detail__author { font-size: 15px; color: var(--text); }
+.ds-detail__text { font-size: 15px; line-height: 1.5; color: var(--text2); overflow-wrap: anywhere; }
+
+.ds-skeleton__cover, .ds-skeleton__line { background: var(--fill-1); animation: pulse 1.5s ease-in-out infinite; }
+.ds-skeleton__cover { aspect-ratio: 2 / 3; border-radius: 5px; }
+.ds-skeleton__line { height: 11px; margin-top: 8px; border-radius: 4px; }
+.ds-skeleton__line--short { width: 60%; margin-top: 6px; }

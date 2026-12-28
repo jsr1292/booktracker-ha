@@ -1,4 +1,5 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
+import './SwipeableCard.css';
 
 interface SwipeableCardProps {
   children: React.ReactNode;
@@ -6,8 +7,6 @@ interface SwipeableCardProps {
   onSwipeRight?: () => void;
   leftLabel?: string;
   rightLabel?: string;
-  leftColor?: string;
-  rightColor?: string;
   threshold?: number;
   autoThreshold?: number;
 }
@@ -20,8 +19,6 @@ export default function SwipeableCard({
   onSwipeRight,
   leftLabel = 'Delete',
   rightLabel = 'Done',
-  leftColor = '#ff4d6a',
-  rightColor = '#00e5a0',
   autoThreshold = AUTO_SWIPE_THRESHOLD,
 }: SwipeableCardProps) {
   const [offsetX, setOffsetX] = useState(0);
@@ -67,8 +64,7 @@ export default function SwipeableCard({
       return;
     }
 
-    // Horizontal swipe — prevent vertical scroll
-    e.preventDefault();
+    // Horizontal swipe. The browser leaves it to us (touch-action: pan-y); stop the page scrolling meanwhile.
     document.body.style.overflow = 'hidden';
     document.body.style.touchAction = 'none';
 
@@ -117,6 +113,16 @@ export default function SwipeableCard({
     }
   }, [onSwipeLeft, onSwipeRight, autoThreshold]);
 
+  // The browser took the touch over (a scroll, a system gesture): put the row back, do nothing.
+  const handleTouchCancel = useCallback(() => {
+    setIsDragging(false);
+    directionLocked.current = null;
+    document.body.style.overflow = '';
+    document.body.style.touchAction = '';
+    offsetXRef.current = 0;
+    setOffsetX(0);
+  }, []);
+
   // Capture click events after a swipe to prevent inner onClick
   useEffect(() => {
     const card = cardRef.current;
@@ -143,75 +149,33 @@ export default function SwipeableCard({
   const showLeft = offsetX < -5;
   const showRight = offsetX > 5;
 
+  const dragging = isDragging ? ' is-dragging' : '';
+
   return (
-    <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--r-md)' }}>
+    <div className="lb-swipe">
       {/* Left action backdrop — visible on RIGHT when card slides left */}
       {onSwipeLeft && (
-        <div
-          style={{
-            position: 'absolute',
-            left: 0, top: 0, bottom: 0,
-            right: 0,
-            background: leftColor,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            paddingRight: 16,
-            opacity: showLeft ? 1 : 0,
-            transition: isDragging ? 'none' : 'opacity 0.15s',
-            borderRadius: 'var(--r-md)',
-            pointerEvents: 'none' }}
-        >
-          <span style={{
-            fontSize: 11,
-            color: '#fff',
-            fontFamily: 'var(--font-ui)',
-            fontWeight: 700,
-            whiteSpace: 'nowrap' }}>
-            {leftLabel}
-          </span>
+        <div className={`lb-swipe__action lb-swipe__action--left${showLeft ? ' is-shown' : ''}${dragging}`}>
+          <span>{leftLabel}</span>
         </div>
       )}
 
       {/* Right action backdrop — visible on LEFT when card slides right */}
       {onSwipeRight && (
-        <div
-          style={{
-            position: 'absolute',
-            left: 0, top: 0, bottom: 0,
-            right: 0,
-            background: rightColor,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-start',
-            paddingLeft: 16,
-            opacity: showRight ? 1 : 0,
-            transition: isDragging ? 'none' : 'opacity 0.15s',
-            borderRadius: 'var(--r-md)',
-            pointerEvents: 'none' }}
-        >
-          <span style={{
-            fontSize: 11,
-            color: '#fff',
-            fontFamily: 'var(--font-ui)',
-            fontWeight: 700,
-            whiteSpace: 'nowrap' }}>
-            {rightLabel}
-          </span>
+        <div className={`lb-swipe__action lb-swipe__action--right${showRight ? ' is-shown' : ''}${dragging}`}>
+          <span>{rightLabel}</span>
         </div>
       )}
 
       {/* Card */}
       <div
         ref={cardRef}
+        className={`lb-swipe__front${dragging}`}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        style={{
-          transform: `translateX(${offsetX}px)`,
-          transition: isDragging ? 'none' : 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-          position: 'relative',
-          zIndex: 1 }}
+        onTouchCancel={handleTouchCancel}
+        style={{ transform: `translateX(${offsetX}px)` }}
       >
         {children}
       </div>

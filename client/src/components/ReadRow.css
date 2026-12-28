@@ -1,0 +1,7 @@
+.st-read { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.st-read__cover { width: 42px; flex-shrink: 0; }
+.st-read__cover .book-cover { border-radius: 4px; }
+.st-read__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.st-read__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+.st-read__meta { font-size: 13px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-read__stars { flex-shrink: 0; font-size: 12px; letter-spacing: 1px; color: var(--gold); }

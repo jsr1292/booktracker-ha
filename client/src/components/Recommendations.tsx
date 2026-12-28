@@ -1,6 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import type { Book } from '../types';
-import ModalPortal from './ModalPortal';
+import BottomSheet from './BottomSheet';
+import Cover from './Cover';
+import Icon from './Icon';
+import ScreenHeader, { HeaderButton } from './ScreenHeader';
+import './Recommendations.css';
 import { getBooks } from '../lib/db';
 import {
   fetchTrending,
@@ -32,9 +36,13 @@ const GENRES = [
   'Science', 'Philosophy',
 ];
 
+const TABS: { key: DiscoveryTab; label: string }[] = [
+  { key: 'trending', label: 'Trending' }, { key: 'genres', label: 'Browse' }, { key: 'foryou', label: 'For you' },
+];
+
 const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese'];
 
-export default function Recommendations({ books, onAddBook, onQuickAdd }: { books: Book[]; onAddBook: (book: Partial<Book>) => void; onQuickAdd: (book: Partial<Book>) => Promise<void> }) {
+export default function Recommendations({ books, onAddBook, onQuickAdd, onOpenAccount }: { books: Book[]; onAddBook: (book: Partial<Book>) => void; onQuickAdd: (book: Partial<Book>) => Promise<void>; onOpenAccount: () => void }) {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [sections, setSections] = useState<{ title: string; books: Recommendation[]; loading: boolean }[]>([]);
   const [activeFilter, setActiveFilter] = useState<FilterMode>('all');
@@ -45,6 +53,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [offlineError, setOfflineError] = useState(false);
   const [fetchError, setFetchError] = useState(false);
+  const [searchError, setSearchError] = useState(false);
 
   // Discovery tab state
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('trending');
@@ -173,6 +182,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
   const handleSearch = useCallback((q: string) => {
     setSearchQuery(q);
     setSearchResults([]);
+    setSearchError(false);
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     // Invalidate any in-flight request: its results are already stale.
     const seq = ++searchSeqRef.current;
@@ -188,7 +198,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
       // novels. Pure-title searches rank the same either way.
       searchOpenLibrary(q, 8, 'q')
         .then(data => { if (seq === searchSeqRef.current) setSearchResults(data || []); })
-        .catch(() => { if (seq === searchSeqRef.current) setFetchError(true); })
+        .catch(() => { if (seq === searchSeqRef.current) setSearchError(true); })
         .finally(() => { if (seq === searchSeqRef.current) setSearchLoading(false); });
     }, 300);
   }, [isOnline]);
@@ -219,141 +229,115 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
     return () => { window.removeEventListener('touchstart', onTouchStart); window.removeEventListener('touchend', onTouchEnd); window.removeEventListener('scroll', handleScroll); };
   }, []);
 
+  const inLanguage = (list: Recommendation[]) => tabLanguage === 'all' ? list : list.filter(book => book.language === tabLanguage);
+  const filteredSearch = langFilter === 'all' || !searchResults.some(book => book.language) ? searchResults : searchResults.filter(book => book.language === langFilter);
+  const retryTrending = () => {
+    setTrendingError(false); setTrendingLoading(true);
+    fetchTrending(20).then(d => { setTrendingBooks(d); setTrendingLoading(false); }).catch(() => { setTrendingError(true); setTrendingLoading(false); });
+  };
+  const retryGenre = () => {
+    setGenreError(false); setGenreLoading(true);
+    fetchSubject(selectedGenre, 24).then(d => { setGenreBooks(d.works); setGenreLoading(false); }).catch(() => { setGenreError(true); setGenreLoading(false); });
+  };
+  const searching = searchQuery.length >= 3 && !offlineError;
+  const status = searching ? (searchLoading ? 'Searching...' : searchError ? null : `${searchResults.length} ${searchResults.length === 1 ? 'result' : 'results'} for "${searchQuery}"`)
+    : offlineError ? 'Connect to the internet to discover books'
+    : activeTab === 'foryou' && preferences && !fetchError ? `${totalBooks ? `${totalBooks} recommendations · based` : 'Based'} on your ${preferences.totalRated} rated books` : null;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text)', marginBottom: 4 }}>Discover</div>
-        <div style={{ fontSize: 11, color: 'var(--text2)' }}>
-          {searchQuery ? (searchLoading ? 'Searching...' : `${searchResults.length} results for "${searchQuery}"`)
-            : activeTab === 'foryou' && preferences && !offlineError ? `${totalBooks} recommendations · based on your ${preferences.totalRated} rated books`
-            : offlineError ? 'Connect to the internet to discover books' : 'Find your next book'}
+    <div>
+      <ScreenHeader title="Discover" actions={<HeaderButton icon="user" label="Account" onClick={onOpenAccount} />} />
+      <div className="ds">
+        <div className="ds-search">
+          <Icon name="search" size={18} />
+          <input className="input-field ds-search__input" type="search" aria-label="Search any book or author" value={searchQuery}
+            onChange={e => handleSearch(e.target.value)} placeholder="Search any book or author..." autoComplete="off" enterKeyHint="search" />
+          {searchLoading && <span className="ds-spinner ds-search__spinner" aria-hidden="true" />}
         </div>
-      </div>
 
-      {(offlineError || fetchError) && (
-        <div style={{ background: 'rgba(255,77,106,0.08)', border: '1px solid rgba(255,77,106,0.2)', borderRadius: 'var(--r-md)', padding: '16px 20px', textAlign: 'center' }}>
-          <div style={{ fontSize: 28, marginBottom: 8 }}>{offlineError ? '📡' : '⚠️'}</div>
-          <div style={{ fontSize: 13, color: 'var(--text)', marginBottom: 4, fontWeight: 600 }}>{offlineError ? 'No internet connection' : 'Something went wrong'}</div>
-          <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 12 }}>
-            {offlineError ? 'Discover requires an internet connection to search Open Library.' : 'Could not load recommendations. Please try again.'}
+        <div className="ds-tabs" role="group" aria-label="Discover">
+          {TABS.map(tab => (
+            <button key={tab.key} type="button" className="ds-tab" aria-pressed={activeTab === tab.key} onClick={() => setActiveTab(tab.key)}><span>{tab.label}</span></button>
+          ))}
+        </div>
+
+        {visibleLanguages && <div className="ds-chips" role="group" aria-label="Language">
+          {['all', ...LANGUAGES].map(lang => <Chip key={lang} active={langFilter === lang} onClick={() => setLangFilter(lang)}>{lang === 'all' ? 'All languages' : lang}</Chip>)}
+        </div>}
+
+        {status && <p className="ds-status">{status}</p>}
+
+        {offlineError && (
+          <div className="ds-message" role="alert">
+            <Icon name="offline" />
+            <h2>No internet connection</h2>
+            <p>Discover requires an internet connection to search Open Library.</p>
+            <button type="button" className="btn-quiet"
+              onClick={() => { if (!navigator.onLine) return; setOfflineError(false); setFetchError(false); if (preferences) buildSections(preferences); }}>
+              Check connection
+            </button>
           </div>
-          <button
-            onClick={() => { if (!navigator.onLine) return; setOfflineError(false); setFetchError(false); if (preferences) buildSections(preferences); }}
-            style={{ padding: '8px 20px', borderRadius: 'var(--r-pill)', background: 'rgba(0,209,255,0.1)', border: '1px solid rgba(0,209,255,0.3)', color: '#00d1ff', fontSize: 11, cursor: 'pointer', fontFamily: 'var(--font-ui)' }}
-          >
-            {offlineError ? '↻ Check Connection' : '↻ Retry'}
-          </button>
-        </div>
-      )}
+        )}
+        {searching && searchError && <LoadError text="Could not search Open Library." onRetry={() => handleSearch(searchQuery)} />}
 
-      {visibleLanguages && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, color: 'var(--text3)', marginRight: 4 }}>Lang:</span>
-        {['all', ...LANGUAGES].map(lang => (
-          <button key={lang} onClick={() => setLangFilter(lang)} style={{ fontSize: 12, padding: '0 14px', minHeight: 36, borderRadius: 'var(--r-pill)', border: '1px solid', background: langFilter === lang ? 'var(--gold-bg-hover)' : 'var(--fill-1)', borderColor: langFilter === lang ? 'var(--gold)' : 'transparent', color: langFilter === lang ? 'var(--gold)' : 'var(--text2)', fontFamily: 'var(--font-ui)', cursor: 'pointer', transition: 'all 0.15s' }}>
-            {lang === 'all' ? '🌐 All' : lang}
-          </button>
-        ))}
-      </div>}
+        {filteredSearch.length > 0 && <Section title={`Search: "${searchQuery}"`} books={filteredSearch} {...cardProps} />}
 
-      <div style={{ position: 'relative' }}>
-        <input value={searchQuery} onChange={e => handleSearch(e.target.value)} placeholder="Search any book or author..."
-          style={{ width: '100%', background: 'var(--fill-1)', border: '1px solid var(--glass-stroke)', borderRadius: 'var(--r-sm)', padding: '10px 14px', color: 'var(--text)', fontSize: 13, fontFamily: 'var(--font-ui)', outline: 'none', boxSizing: 'border-box' }}
-          onFocus={e => (e.target as HTMLInputElement).style.borderColor = 'var(--gold)'}
-          onBlur={e => (e.target as HTMLInputElement).style.borderColor = 'var(--glass-stroke)'}
-        />
-        {searchLoading && <div style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', width: 12, height: 12, border: '2px solid rgba(255,255,255,0.1)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.6s linear infinite' }} />}
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-
-      {/* Discovery Tabs */}
-      <div className="segmented">
-        {[{ key: 'trending', label: '🔥 Trending' }, { key: 'genres', label: '📚 Browse' }, { key: 'foryou', label: '✨ For You' }].map(tab => (
-          <button key={tab.key} onClick={() => setActiveTab(tab.key as DiscoveryTab)} className={`segmented-item${activeTab === tab.key ? ' active' : ''}`} style={{ flex: 1, minHeight: 44 }}>
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {searchResults.length > 0 && (() => {
-        const filtered = langFilter === 'all' || !searchResults.some(book => book.language) ? searchResults : searchResults.filter(b => b.language === langFilter);
-        return filtered.length > 0 ? <div><SectionHeader title={`Search: "${searchQuery}"`} count={filtered.length} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, paddingBottom: 8 }}>{filtered.map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}</div></div> : null;
-      })()}
-
-      {/* TRENDING TAB */}
-      {activeTab === 'trending' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ fontSize: 11, color: 'var(--text2)' }}>{trendingLoading ? 'Loading popular books...' : `${trendingBooks.length} books trending now`}</div>
-          {trendingLoading && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, paddingBottom: 8 }}>
-              {[1,2,3,4,5].map(i => <div key={i} style={{ minWidth: 0, height: 190, background: 'var(--fill-1)', borderRadius: 'var(--r-md)', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
-            </div>
-          )}
-          {trendingError && !trendingLoading && (
-            <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text2)', fontSize: 11 }}>
-              Could not load trending books.
-              <button onClick={() => { setTrendingError(false); setTrendingLoading(true); fetchTrending(20).then(d => { setTrendingBooks(d); setTrendingLoading(false); }).catch(() => { setTrendingError(true); setTrendingLoading(false); }); }} style={{ display: 'block', margin: '8px auto 0', padding: '6px 16px', minHeight: 36, borderRadius: 'var(--r-pill)', background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>↻ Retry</button>
-            </div>
-          )}
-          {!trendingLoading && !trendingError && trendingBooks.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-              {trendingBooks.filter(book => tabLanguage === 'all' || book.language === tabLanguage).map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* BROWSE GENRES TAB */}
-      {activeTab === 'genres' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {GENRES.map(genre => (
-              <button key={genre} onClick={() => setSelectedGenre(genre)} style={{ fontSize: 12, padding: '0 14px', minHeight: 36, borderRadius: 'var(--r-pill)', border: '1px solid', background: selectedGenre === genre ? 'var(--gold-bg-hover)' : 'var(--fill-1)', borderColor: selectedGenre === genre ? 'var(--gold)' : 'transparent', color: selectedGenre === genre ? 'var(--gold)' : 'var(--text2)', fontFamily: 'var(--font-ui)', cursor: 'pointer', transition: 'all 0.15s' }}>
-                {genre}
-              </button>
-            ))}
+        {activeTab === 'trending' && (
+          <div className="ds-panel">
+            {trendingLoading && <><p className="ds-status" role="status">Loading popular books...</p><Skeletons count={6} /></>}
+            {trendingError && !trendingLoading && <LoadError text="Could not load trending books." onRetry={retryTrending} />}
+            {!trendingLoading && !trendingError && trendingBooks.length > 0 && <Grid books={inLanguage(trendingBooks)} {...cardProps} />}
           </div>
-          {genreLoading && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, paddingBottom: 8 }}>
-              {[1,2,3,4,5,6].map(i => <div key={i} style={{ minWidth: 0, height: 190, background: 'var(--fill-1)', borderRadius: 'var(--r-md)', animation: 'pulse 1.5s ease-in-out infinite' }} />)}
-            </div>
-          )}
-          {genreError && !genreLoading && (
-            <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text2)', fontSize: 11 }}>
-              Could not load {selectedGenre} books.
-              <button onClick={() => { setGenreError(false); setGenreLoading(true); fetchSubject(selectedGenre, 24).then(d => { setGenreBooks(d.works); setGenreLoading(false); }).catch(() => { setGenreError(true); setGenreLoading(false); }); }} style={{ display: 'block', margin: '8px auto 0', padding: '6px 16px', minHeight: 36, borderRadius: 'var(--r-pill)', background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>↻ Retry</button>
-            </div>
-          )}
-          {!genreLoading && !genreError && genreBooks.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-              {genreBooks.filter(book => tabLanguage === 'all' || book.language === tabLanguage).map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}
-            </div>
-          )}
-          {!genreLoading && !genreError && genreBooks.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text2)', fontSize: 11 }}>No books found for {selectedGenre}.</div>
-          )}
-        </div>
-      )}
+        )}
 
-      {/* FOR YOU TAB */}
-      {activeTab === 'foryou' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {preferences && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {[{ key: 'all', label: 'All for you' }, { key: 'genre', label: preferences.topGenres[0]?.genre || 'By genre' }, { key: 'author', label: preferences.topAuthors[0]?.author?.split(' ').pop() || 'By author' }].map(tab => (
-                <button key={tab.key} onClick={() => setActiveFilter(tab.key as FilterMode)} style={{ fontSize: 12, padding: '0 14px', minHeight: 36, borderRadius: 'var(--r-pill)', border: '1px solid', background: activeFilter === tab.key ? 'var(--gold-bg-hover)' : 'var(--fill-1)', borderColor: activeFilter === tab.key ? 'var(--gold)' : 'transparent', color: activeFilter === tab.key ? 'var(--gold)' : 'var(--text2)', fontFamily: 'var(--font-ui)', cursor: 'pointer', transition: 'all 0.15s' }}>
-                  {tab.label}
-                </button>
-              ))}
+        {activeTab === 'genres' && (
+          <div className="ds-panel">
+            <div className="ds-chips" role="group" aria-label="Genre">
+              {GENRES.map(genre => <Chip key={genre} active={selectedGenre === genre} onClick={() => setSelectedGenre(genre)}>{genre}</Chip>)}
             </div>
-          )}
-          {!searchQuery && activeFilter === 'all' && filteredSections.map((section) => <RecommendationSection key={section.title} section={section} {...cardProps} />)}
-          {activeFilter === 'genre' && preferences && <GenreSection genre={preferences.topGenres[0]?.genre} {...cardProps} />}
-          {activeFilter === 'author' && preferences && preferences.topAuthors[0] && <AuthorSection author={preferences.topAuthors[0].author} {...cardProps} />}
-          {!preferences && <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text2)', fontSize: 12 }}>Not enough data yet. Rate a few books to get personalized recommendations!</div>}
-        </div>
-      )}
+            {genreLoading && <Skeletons count={6} />}
+            {genreError && !genreLoading && <LoadError text={`Could not load ${selectedGenre} books.`} onRetry={retryGenre} />}
+            {!genreLoading && !genreError && genreBooks.length > 0 && <Grid books={inLanguage(genreBooks)} {...cardProps} />}
+            {!genreLoading && !genreError && genreBooks.length === 0 && <p className="ds-message">No books found for {selectedGenre}.</p>}
+          </div>
+        )}
+
+        {activeTab === 'foryou' && (
+          <div className="ds-panel">
+            {preferences && (
+              <div className="ds-chips" role="group" aria-label="Recommendations by">
+                {([['all', 'All for you'], ['genre', preferences.topGenres[0]?.genre || 'By genre'], ['author', preferences.topAuthors[0]?.author?.split(' ').pop() || 'By author']] as [FilterMode, string][]).map(([key, label]) => (
+                  <Chip key={key} active={activeFilter === key} onClick={() => setActiveFilter(key)}>{label}</Chip>
+                ))}
+              </div>
+            )}
+            {!searchQuery && activeFilter === 'all' && fetchError && !offlineError && preferences
+              && <LoadError text="Could not load recommendations." onRetry={() => { setFetchError(false); buildSections(preferences); }} />}
+            {!searchQuery && activeFilter === 'all' && filteredSections.map(section => section.loading
+              ? <div key={section.title}><SectionHeader title={section.title} /><Skeletons count={3} /></div>
+              : <Section key={section.title} title={section.title} books={section.books} {...cardProps} />)}
+            {activeFilter === 'genre' && preferences && <GenreSection genre={preferences.topGenres[0]?.genre} {...cardProps} />}
+            {activeFilter === 'author' && preferences && preferences.topAuthors[0] && <AuthorSection author={preferences.topAuthors[0].author} {...cardProps} />}
+            {!preferences && <p className="ds-message">Not enough data yet. Rate a few books to get personalized recommendations!</p>}
+          </div>
+        )}
+      </div>
     </div>
   );
+}
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return <button type="button" className="ds-chip" aria-pressed={active} onClick={onClick}>{children}</button>;
+}
+
+function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return <div className="ds-message" role="alert"><p>{text}</p><button type="button" className="btn-quiet" onClick={onRetry}>Retry</button></div>;
+}
+
+function Skeletons({ count }: { count: number }) {
+  return <div className="ds-grid" aria-hidden="true">
+    {Array.from({ length: count }, (_, i) => <div key={i} className="ds-skeleton"><div className="ds-skeleton__cover" /><div className="ds-skeleton__line" /><div className="ds-skeleton__line ds-skeleton__line--short" /></div>)}
+  </div>;
 }
 
 // ── Discovery card ───────────────────────────────────────────
@@ -401,68 +385,73 @@ function DiscoveryCard({ book, libraryBooks, onAdd, onQuickAdd }: CardProps & { 
     }
   }
 
-  return <>
-    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, cursor: 'pointer' }} onClick={() => setShowDetail(true)}>
-      <div style={{ position: 'relative' }}>
-        <div style={{ width: '100%', aspectRatio: '2 / 3', background: 'var(--fill-1)', borderRadius: 'var(--r-xs)', position: 'relative', overflow: 'hidden' }}>
-          {book.coverUrl && <img src={book.coverUrl} alt={book.title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={e => { const el = e.currentTarget; el.style.display = 'none'; const fallback = el.nextElementSibling as HTMLElement; if (fallback) fallback.style.display = 'flex'; }} />}
-          <div style={{ width: '100%', height: '100%', position: 'absolute', inset: 0, display: book.coverUrl ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📖</div>
-        </div>
-        {'readinglogCount' in book && book.readinglogCount && <div style={{ position: 'absolute', bottom: 4, left: 4, background: 'rgba(10,12,20,0.66)', borderRadius: 'var(--r-pill)', padding: '2px 8px', fontSize: 11, color: '#ecd07a', fontVariantNumeric: 'tabular-nums' }}>👥 {formatCount(book.readinglogCount)}</div>}
-        <button type="button" onClick={e => { e.stopPropagation(); void quickAdd(); }} disabled={saving || inLibrary}
-          style={{ position: 'absolute', top: 4, right: 4, width: 44, height: 44, background: 'rgba(10,12,20,0.55)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 'var(--r-pill)', cursor: inLibrary ? 'default' : 'pointer', fontSize: 18, lineHeight: 1 }}
-          aria-label={inLibrary ? `${book.title} already in library` : `Add ${book.title} to library`} aria-pressed={inLibrary}>{inLibrary ? '❤️' : '🤍'}</button>
-      </div>
-      <div style={{ overflow: 'hidden' }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{book.title}</div>
-        <div style={{ fontSize: 11, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{book.author}</div>
-        {book.rating && <div style={{ fontSize: 11, color: 'var(--gold)' }}>{'★'.repeat(Math.round(book.rating))} {book.rating.toFixed(1)}</div>}
-      </div>
-      {error && <div role="alert" style={{ fontSize: 11, color: 'var(--red)' }}>{error}</div>}
+  const cover = { title: book.title, author: book.author, cover_url: book.coverUrl };
+  const readers = 'readinglogCount' in book ? book.readinglogCount : undefined;
+
+  return <div className="ds-cell">
+    <button type="button" className="ds-open" aria-label={[book.title, book.author].filter(Boolean).join(', ')} onClick={() => setShowDetail(true)}>
+      <Cover book={cover} />
+      <span className="ds-title">{book.title}</span>
+      <span className="ds-author">{book.author}</span>
+      {(!!book.rating || !!readers) && <span className="ds-rating">
+        {!!book.rating && <><span className="ds-star"><Icon name="star" size={12} /></span>{book.rating.toFixed(1)}</>}
+        {!!readers && <span className="ds-readers"><ReadersIcon />{formatCount(readers)}<span className="sr-only"> readers</span></span>}
+      </span>}
+    </button>
+    <div className="ds-corner">
+      <button type="button" className="ds-add" onClick={() => void quickAdd()} disabled={saving || inLibrary}
+        aria-label={inLibrary ? `${book.title} already in library` : `Add ${book.title} to library`} aria-pressed={inLibrary} aria-busy={saving}>
+        <span>{saving ? <span className="ds-spinner" /> : <Icon name={inLibrary ? 'check' : 'plus'} size={20} />}</span>
+      </button>
     </div>
-    {showDetail && <ModalPortal><div className="modal-overlay" onClick={() => setShowDetail(false)}>
-      <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: 420, padding: 0, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', gap: 14, padding: 20 }}>
-          {book.coverUrl ? <img src={book.coverUrl} alt={book.title} style={{ width: 80, height: 120, objectFit: 'cover', borderRadius: 'var(--r-xs)', flexShrink: 0 }} /> : <div style={{ width: 80, height: 120, background: 'var(--fill-1)', borderRadius: 'var(--r-xs)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📖</div>}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--text)', marginBottom: 4 }}>{book.title}</div>
-            <div style={{ fontSize: 11, color: 'var(--text2)' }}>{book.author}</div>
-            {book.rating && <div style={{ fontSize: 11, color: 'var(--gold)' }}>{'★'.repeat(Math.round(book.rating))} {book.rating.toFixed(1)} / 5</div>}
-            <div style={{ fontSize: 11, color: 'var(--text3)' }}>{book.pages && `${book.pages}p`} {book.year && `· ${book.year}`} {book.genre && `· ${book.genre}`}</div>
+    {error && <div role="alert" className="ds-error">{error}</div>}
+    <BottomSheet open={showDetail} onClose={() => setShowDetail(false)} title={book.title}>
+      <div className="ds-detail">
+        <div className="ds-detail__head">
+          <Cover book={cover} className="ds-detail__cover" />
+          <div className="ds-detail__facts">
+            <p className="ds-detail__author">{book.author}</p>
+            {!!book.rating && <p className="ds-rating"><span className="ds-star"><Icon name="star" size={14} /></span>{book.rating.toFixed(1)} / 5</p>}
+            <p>{[book.pages ? `${book.pages} pages` : null, book.year, book.genre].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
-        {book.description && <div style={{ padding: '0 20px 16px', fontSize: 11, color: 'var(--text2)', lineHeight: 1.6, maxHeight: 120, overflowY: 'auto' }}>{book.description.slice(0, 400)}</div>}
-        <div style={{ padding: '12px 20px', borderTop: '1px solid var(--glass-stroke)', display: 'flex', gap: 8 }}>
-          <button type="button" className="btn-gold" style={{ flex: 1, minHeight: 44 }} onClick={() => { onAdd(book); setShowDetail(false); }}>+ Add to Library</button>
-          <button type="button" className="btn-ghost" style={{ minHeight: 44 }} onClick={() => setShowDetail(false)}>Close</button>
-        </div>
+        {book.description && <p className="ds-detail__text">{book.description.slice(0, 400)}</p>}
+        <button type="button" className="btn-primary" onClick={() => { onAdd(book); setShowDetail(false); }}>Add to Library</button>
+        <button type="button" className="btn-quiet" onClick={() => setShowDetail(false)}>Close</button>
       </div>
-    </div></ModalPortal>}
-  </>;
+    </BottomSheet>
+  </div>;
 }
 
-function RecommendationSection({ section, ...cardProps }: { section: { title: string; books: Recommendation[]; loading: boolean } } & CardProps) {
-  if (section.loading) return <div><SectionHeader title={section.title} /><div style={{ height: 200, background: 'var(--fill-1)', borderRadius: 'var(--r-md)' }} /></div>;
-  if (!section.books.length) return null;
-  return <div><SectionHeader title={section.title} count={section.books.length} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>{section.books.map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}</div></div>;
+function ReadersIcon() {
+  return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5M15.5 5.5a3.2 3.2 0 0 1 0 6M17.5 14.4c1.9.7 3.1 2.2 3.5 4.6"/></svg>;
+}
+
+function Grid({ books, ...cardProps }: { books: Recommendation[] } & CardProps) {
+  return <div className="ds-grid">{books.map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}</div>;
+}
+
+function Section({ title, books, ...cardProps }: { title: string; books: Recommendation[] } & CardProps) {
+  if (!books.length) return null;
+  return <section><SectionHeader title={title} count={books.length} /><Grid books={books} {...cardProps} /></section>;
 }
 
 function GenreSection({ genre, ...cardProps }: { genre: string | undefined } & CardProps) {
   const [books, setBooks] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => { if (!genre) return; setLoading(true); olSearchByGenre(genre, undefined, undefined, 8).then(data => { setBooks(data || []); setLoading(false); }).catch(() => setLoading(false)); }, [genre]);
-  if (loading) return <div style={{ height: 200, background: 'var(--fill-1)', borderRadius: 'var(--r-md)' }} />;
-  return books.length ? <div><SectionHeader title={`${genre} — highly rated`} count={books.length} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>{books.map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}</div></div> : null;
+  if (loading) return <Skeletons count={6} />;
+  return <Section title={`${genre} — highly rated`} books={books} {...cardProps} />;
 }
 
 function AuthorSection({ author, ...cardProps }: { author: string } & CardProps) {
   const [books, setBooks] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => { olSearchByAuthor(author).then(data => { setBooks(data || []); setLoading(false); }).catch(() => setLoading(false)); }, [author]);
-  if (loading) return <div style={{ height: 200, background: 'var(--fill-1)', borderRadius: 'var(--r-md)' }} />;
-  return books.length ? <div><SectionHeader title={`More by ${author}`} count={books.length} /><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>{books.map(book => <DiscoveryCard key={book.key} book={book} {...cardProps} />)}</div></div> : null;
+  if (loading) return <Skeletons count={6} />;
+  return <Section title={`More by ${author}`} books={books} {...cardProps} />;
 }
 
 function SectionHeader({ title, count }: { title: string; count?: number }) {
-  return <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}><span style={{ fontSize: 11, color: 'var(--text)', fontWeight: 600 }}>{title}</span>{count !== undefined && <span style={{ fontSize: 11, color: 'var(--text3)' }}>{count} books</span>}</div>;
+  return <div className="ds-section"><h2>{title}</h2>{count !== undefined && <span>{count} {count === 1 ? 'book' : 'books'}</span>}</div>;
 }

@@ -5,8 +5,8 @@
  * the browser. Sending one bought nothing and only risked a CORS preflight.
  */
 
-export const OL_BASE = 'https://openlibrary.org';
-export const OL_COVERS = 'https://covers.openlibrary.org';
+const OL_BASE = 'https://openlibrary.org';
+const OL_COVERS = 'https://covers.openlibrary.org';
 
 /**
  * Fields Open Library actually returns from /search.json.
@@ -46,7 +46,7 @@ export interface OLBook {
   ratingsCount?: number;
 }
 
-export interface OLSubjectResult {
+interface OLSubjectResult {
   name: string;
   works: OLBook[];
 }
@@ -59,7 +59,7 @@ export interface OLWork {
   year: string | null;
 }
 
-export interface OLRatings {
+interface OLRatings {
   workKey: string;
   average: number | null;
   count: number | null;
@@ -190,10 +190,6 @@ export function getCoverUrl(coverId: number | null, size: 'S' | 'M' | 'L' = 'M')
   return `${OL_COVERS}/b/id/${coverId}-${size}.jpg?default=false`;
 }
 
-export function getAuthorPhotoUrl(authorOlid: string, size: 'S' | 'M' | 'L' = 'M'): string {
-  return `${OL_COVERS}/a/olid/${authorOlid}-${size}.jpg?default=false`;
-}
-
 // ── Language ─────────────────────────────────────────────────
 
 /**
@@ -268,7 +264,7 @@ export function isSupplementaryTitle(title: string): boolean {
   return /\b(summary|review|analysis|study guide|boxed set|2-book set)\b/i.test(title);
 }
 
-export interface OLSeriesInfo { series: string | null; seriesIndex: number | null }
+interface OLSeriesInfo { series: string | null; seriesIndex: number | null }
 
 /**
  * Best-effort parse of Open Library `series` strings such as "Dune Chronicles ; 1",
@@ -464,7 +460,7 @@ export async function fetchAuthorWorks(authorKey: string, excludeKey?: string, l
 }
 
 /** Data for one authoritative ISBN edition. */
-export interface OLIsbnResult {
+interface OLIsbnResult {
   title: string;
   author: string;
   pages: number | null;

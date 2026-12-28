@@ -1,9 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Book } from '../types';
-import YearInReview, { computeYearReview, yearsWithReads } from './YearInReview';
+import YearInReview from './YearInReview';
+import { computeYearReview, yearsWithReads } from '../lib/yearReview';
 
-vi.mock('./AnimatedCounter', () => ({ default: ({ value }: { value: number }) => <span>{value}</span> }));
 
 afterEach(cleanup);
 
@@ -75,16 +75,16 @@ test('renders numbers, switches year, shows empty state and closes', () => {
 });
 
 
-test.each(['Escape', 'Back'])('moves focus into review and returns to the Home card after %s', async action => {
+test.each(['Escape', 'Back'])('moves focus into review and returns to the Stats card after %s', async action => {
   const { useState } = await import('react');
-  const { default: Dashboard } = await import('./Dashboard');
-  function Home() {
+  const { default: Stats } = await import('./Stats');
+  function Screen() {
     const [year, setYear] = useState<number | null>(null);
-    return <><Dashboard stats={null} books={books} onAddBook={vi.fn()} onBookClick={vi.fn()} onNavigate={vi.fn()} onOpenYearReview={setYear} />
+    return <><Stats stats={null} books={books} readingGoal={12} onAddBook={vi.fn()} onBookClick={vi.fn()} onOpenAccount={vi.fn()} onOpenYearReview={setYear} />
       {year !== null && <YearInReview books={books} initialYear={year} onClose={() => setYear(null)} />}</>;
   }
-  render(<Home />);
-  const card = screen.getByRole('button', { name: /Your .* in books/ });
+  render(<Screen />);
+  const card = screen.getByRole('button', { name: 'Year in review' });
   // Pointer activation need not focus buttons (e.g. Safari).
   fireEvent.click(card);
   const back = screen.getByRole('button', { name: /back/i });
@@ -93,4 +93,11 @@ test.each(['Escape', 'Back'])('moves focus into review and returns to the Home c
   else fireEvent.click(back);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.activeElement).toBe(card);
+});
+
+test('Back closes the review', () => {
+  const close = vi.fn();
+  render(<YearInReview books={[]} onClose={close} />);
+  act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: { overlay: 0 } })); });
+  expect(close).toHaveBeenCalledOnce();
 });

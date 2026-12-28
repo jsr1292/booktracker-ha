@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import type { Book } from '../types';
 import { TitleSearch, useBookSearch } from './TitleSearch';
 import { fetchWorkDetails } from '../lib/openLibrary';
@@ -6,6 +6,8 @@ import type { BookResult } from '../api/bookLookup';
 import { lookupISBN } from '../api/bookLookup';
 import { cleanFormat, cleanSeriesIndex, cleanTags } from '../lib/bookFields';
 import { localDateISO } from '../lib/utils';
+import Icon from './Icon';
+import './BookForm.css';
 
 const LANGUAGES = [
   'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese',
@@ -14,7 +16,7 @@ const LANGUAGES = [
   'Catalan', 'Basque', 'Galician', 'Other',
 ];
 
-export interface BookFormData {
+interface BookFormData {
   title: string;
   author: string;
   date_finished: string | null;
@@ -36,6 +38,9 @@ export interface BookFormData {
   tags: string[];
 }
 
+/** What was typed, handed out for a barcode scan and taken back as `initialData`. */
+export type BookFormDraft = Partial<BookFormData> & { seriesEdited?: boolean; genreEdited?: boolean };
+
 type Format = 'paper' | 'ebook' | 'audio';
 const FORMATS: { key: Format; label: string }[] = [
   { key: 'paper', label: 'Paper' },
@@ -46,53 +51,17 @@ const MAX_TAGS = 20;
 
 interface Props {
   book?: Book;
-  initialData?: Partial<BookFormData>;
+  initialData?: BookFormDraft;
   onSave: (data: BookFormData) => Promise<void>;
   onCancel: () => void;
+  /** Offers a barcode scan beside the title search. */
+  onScan?: (draft: BookFormDraft) => void;
   notice?: string | null;
   /** Tags already used in the library, offered as suggestions. */
   tagSuggestions?: string[];
 }
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  background: 'var(--fill-1)',
-  border: '1px solid var(--glass-stroke)',
-  borderRadius: 'var(--r-sm)',
-  padding: '10px 12px',
-  color: 'var(--text)',
-  fontSize: 13,
-  fontFamily: 'var(--font-ui)',
-  outline: 'none',
-  boxSizing: 'border-box',
-};
-
-const selectStyle: React.CSSProperties = {
-  ...inputStyle,
-  appearance: 'none',
-  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238096b4' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")`,
-  backgroundRepeat: 'no-repeat',
-  backgroundPosition: 'right 10px center',
-  backgroundColor: 'var(--fill-1)',
-  paddingRight: 28,
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 12,
-  color: 'var(--text2)',
-  marginBottom: 5,
-  marginTop: 2,
-  fontFamily: 'var(--font-ui)',
-};
-
-const sectionStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-};
-
-export default function BookForm({ book, initialData, onSave, onCancel, notice, tagSuggestions = [] }: Props) {
+export default function BookForm({ book, initialData, onSave, notice, tagSuggestions = [], onScan }: Props) {
   const [title, setTitle] = useState(book?.title ?? initialData?.title ?? '');
   const [author, setAuthor] = useState(book?.author ?? initialData?.author ?? '');
   const [status, setStatus] = useState<'reading' | 'finished' | 'abandoned' | 'planned'>(
@@ -131,12 +100,16 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
   const [tags, setTags] = useState<string[]>(cleanTags(book?.tags ?? initialData?.tags));
   const [tagDraft, setTagDraft] = useState('');
   // Lookups only pre-fill series when the user hasn't typed one.
-  const seriesEdited = useRef(false);
+  const seriesEdited = useRef(!!initialData?.seriesEdited);
   const seriesAutoFilled = useRef(!!initialData?.series || initialData?.series_index != null);
   const [showMore, setShowMore] = useState(!!(book?.notes || book?.description || book?.language || book?.series || book?.tags?.length));
 
-  // When switching to 'reading', auto-fill dateStarted if empty
+  // When switching to 'reading', auto-fill dateStarted if empty. A restored draft whose
+  // date was cleared stays cleared until the status changes.
+  const keptStatus = useRef(initialData?.date_started === '' ? status : null);
   useEffect(() => {
+    if (status === keptStatus.current) return;
+    keptStatus.current = null;
     if (status === 'reading' && !dateStarted) {
       setDateStarted(today);
     }
@@ -147,7 +120,7 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
   const { suggestions, searching, error, searched, search } = useBookSearch();
 
   const selectionSeq = useRef(0);
-  const genreEdited = useRef(false);
+  const genreEdited = useRef(!!initialData?.genreEdited);
 
   const fillSeries = (name?: string | null, index?: number | null) => {
     if (book || seriesEdited.current) return;
@@ -206,17 +179,51 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
     if (pages && (isNaN(Number(pages)) || Number(pages) <= 0)) e.pages = 'Invalid';
     if (currentPage && (!Number.isSafeInteger(Number(currentPage)) || Number(currentPage) <= 0)) e.currentPage = 'Invalid';
     if (rating !== '' && (Number(rating) < 1 || Number(rating) > 5)) e.rating = '1-5';
-    if (dateStarted && dateFinished && new Date(dateStarted + 'T00:00:00') > new Date(dateFinished + 'T00:00:00')) {
+    if (status === 'finished' && dateStarted && dateFinished && new Date(dateStarted + 'T00:00:00') > new Date(dateFinished + 'T00:00:00')) {
       e.dateStarted = 'Must be before finish date';
     }
     return e;
+  };
+
+  const scan = () => onScan?.({
+    title, author, status,
+    date_finished: dateFinished,
+    date_started: dateStarted,
+    pages: pages ? Number(pages) : null,
+    current_page: currentPage ? Number(currentPage) : null,
+    isbn, openlibrary_key: workKey,
+    rating: rating === '' ? null : rating,
+    genre, language, description, notes, cover_url: coverUrl, format, series,
+    series_index: seriesIndex.trim() && !Number.isNaN(Number(seriesIndex)) ? Number(seriesIndex) : null,
+    tags: cleanTags([...tags, tagDraft]).slice(0, MAX_TAGS),
+    seriesEdited: seriesEdited.current,
+    genreEdited: genreEdited.current,
+  });
+
+  const id = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [failedSubmits, setFailedSubmits] = useState(0);
+  useEffect(() => {
+    if (failedSubmits) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [failedSubmits]);
+  /** Ties a field to its error message. */
+  const invalid = (key: string) => errors[key]
+    ? { 'aria-invalid': true, 'aria-describedby': `${id}-${key}` }
+    : {};
+  const errorText = (key: string) => errors[key]
+    ? <p id={`${id}-${key}`} className="bf-error">{errors[key]}</p>
+    : null;
+  // Once the keyboard has opened, keep the field clear of the pinned bar.
+  const keepVisible = (e: React.FocusEvent) => {
+    const field = e.target;
+    if (field.matches('input, textarea, select')) setTimeout(() => field.scrollIntoView?.({ block: 'nearest' }), 300);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingRef.current) return;
     const errs = validate();
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    if (Object.keys(errs).length) { setErrors(errs); setFailedSubmits(n => n + 1); return; }
     savingRef.current = true;
     setSaveError(null);
     setSaving(true);
@@ -260,84 +267,86 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
     .filter(t => !tags.includes(t) && (!draftTerm || t.includes(draftTerm)))
     .slice(0, 8);
 
-  const errStyle: React.CSSProperties = { fontSize: 12, color: 'var(--red)', marginTop: 2 };
-
   return (
-    <form onSubmit={handleSubmit} style={sectionStyle}>
+    <form ref={formRef} onSubmit={handleSubmit} onFocus={keepVisible} className="bf">
 
-      {notice && <p style={{ fontSize: 13, color: 'var(--gold)' }}>{notice}</p>}
+      {notice && <p className="bf-notice">{notice}</p>}
 
-      {/* Auto-fill notice */}
-      {autoFilled && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 'var(--r-sm)', background: 'rgba(0,229,160,0.06)', border: '1px solid rgba(0,229,160,0.15)', fontSize: 12, color: 'var(--green)' }}>
-          ✓ Auto-filled from search
-        </div>
-      )}
+      {autoFilled && <p className="bf-filled"><Icon name="check" size={16} />Auto-filled from search</p>}
 
       {/* Title with search */}
       <div>
-        <label style={labelStyle}>Title *</label>
-        <div onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}>
-          <TitleSearch
-            value={title}
-            onChange={val => { selectionSeq.current++; setWorkKey(null); setTitle(val); setAutoFilled(false); setErrors(p => ({ ...p, title: '' })); }}
-            onSelect={handleSelect}
-            suggestions={showSuggestions ? suggestions : []}
-            searching={searching && showSuggestions}
-            error={error}
-            searched={searched && showSuggestions}
-            onSearch={q => { search(q); setShowSuggestions(true); }}
-          />
+        <label className="bf-label" htmlFor={`${id}-title-input`}>Title *</label>
+        <div className="bf-title-row">
+          <div className="bf-title-field" onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}>
+            <TitleSearch
+              id={`${id}-title-input`}
+              invalid={!!errors.title}
+              describedBy={errors.title ? `${id}-title` : undefined}
+              value={title}
+              onChange={val => { selectionSeq.current++; setWorkKey(null); setTitle(val); setAutoFilled(false); setErrors(p => ({ ...p, title: '' })); }}
+              onSelect={handleSelect}
+              suggestions={showSuggestions ? suggestions : []}
+              searching={searching && showSuggestions}
+              error={error}
+              searched={searched && showSuggestions}
+              onSearch={q => { search(q); setShowSuggestions(true); }}
+            />
+          </div>
+          {onScan && <button type="button" className="scan-button" aria-label="Scan barcode" title="Scan barcode" onClick={scan}><Icon name="scan" /></button>}
         </div>
-        {errors.title && <p style={errStyle}>{errors.title}</p>}
+        {errorText('title')}
       </div>
 
       {/* Author */}
       <div>
-        <label style={labelStyle}>Author *</label>
+        <label className="bf-label" htmlFor={`${id}-author-input`}>Author *</label>
         <input
+          id={`${id}-author-input`}
+          className="input-field"
           value={author}
           onChange={e => setAuthor(e.target.value)}
           placeholder="Author name"
-          style={{ ...inputStyle, border: `1px solid ${errors.author ? '#ff4d6a' : 'var(--glass-stroke)'}` }}
+          {...invalid('author')}
         />
-        {errors.author && <p style={errStyle}>{errors.author}</p>}
+        {errorText('author')}
       </div>
 
       {/* Status on its own row, so Pages and Rating have room for their values */}
       <div>
-          <label style={labelStyle}>Status</label>
-          <select
-            value={status}
-            onChange={e => setStatus(e.target.value as 'reading' | 'finished' | 'abandoned' | 'planned')}
-            style={selectStyle}
-          >
-            <option value="reading">📖 Reading</option>
-            <option value="planned">📋 Planned</option>
-            <option value="finished">✅ Finished</option>
-            <option value="abandoned">❌ Abandoned</option>
-          </select>
+        <label className="bf-label" htmlFor={`${id}-status`}>Status</label>
+        <select
+          id={`${id}-status`}
+          className="input-field"
+          value={status}
+          onChange={e => setStatus(e.target.value as 'reading' | 'finished' | 'abandoned' | 'planned')}
+        >
+          <option value="reading">Reading</option>
+          <option value="planned">Planned</option>
+          <option value="finished">Finished</option>
+          <option value="abandoned">Abandoned</option>
+        </select>
       </div>
       <div>
-        <span id="format-label" style={labelStyle}>Format</span>
-        <div className="segmented" role="group" aria-labelledby="format-label">
+        <span id={`${id}-format`} className="bf-label">Format</span>
+        <div className="segmented bf-format" role="group" aria-labelledby={`${id}-format`}>
           {FORMATS.map(f => (
             <button
               key={f.key}
               type="button"
               className={`segmented-item${format === f.key ? ' active' : ''}`}
               aria-pressed={format === f.key}
-              style={{ minHeight: 44 }}
               onClick={() => setFormat(prev => prev === f.key ? null : f.key)}
             >{f.label}</button>
           ))}
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      <div className="bf-pair">
         <div>
-          <label style={labelStyle}>Pages</label>
+          <label className="bf-label" htmlFor={`${id}-pages-input`}>Pages</label>
           <input
-            aria-label="Pages"
+            id={`${id}-pages-input`}
+            className="input-field"
             type="tel"
             pattern="[0-9]*"
             autoComplete="off"
@@ -346,56 +355,63 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
             onChange={e => setPages(e.target.value.replace(/\D/g, ''))}
             placeholder="320"
             maxLength={6}
-            style={{ ...inputStyle, border: `1px solid ${errors.pages ? '#ff4d6a' : 'var(--glass-stroke)'}` }}
+            {...invalid('pages')}
           />
+          {errorText('pages')}
         </div>
         <div>
-          <label style={labelStyle}>Rating</label>
+          <label className="bf-label" htmlFor={`${id}-rating-input`}>Rating</label>
           <select
+            id={`${id}-rating-input`}
+            className="input-field"
             value={rating}
             onChange={e => setRating(e.target.value ? Number(e.target.value) : '')}
-            style={selectStyle}
+            {...invalid('rating')}
           >
             <option value="">—</option>
             {[1, 2, 3, 4, 5].map(r => (
               <option key={r} value={r}>{'★'.repeat(r)}{'☆'.repeat(5 - r)}</option>
             ))}
           </select>
+          {errorText('rating')}
         </div>
       </div>
 
       {status === 'reading' && <div>
-        <label style={labelStyle}>Current page
-          <input inputMode="numeric" enterKeyHint="done" value={currentPage} onChange={e => setCurrentPage(e.target.value.replace(/\D/g, ''))} style={{ ...inputStyle, marginTop: 5 }} />
-        </label>
-        {errors.currentPage && <p style={errStyle}>{errors.currentPage}</p>}
+        <label className="bf-label" htmlFor={`${id}-current`}>Current page</label>
+        <input id={`${id}-current`} className="input-field" inputMode="numeric" enterKeyHint="done" value={currentPage} onChange={e => setCurrentPage(e.target.value.replace(/\D/g, ''))} {...invalid('currentPage')} />
+        {errorText('currentPage')}
       </div>}
 
       {/* Dates — shown for reading and finished */}
       {(status === 'reading' || status === 'finished') && (
-        <div style={{ display: 'grid', gridTemplateColumns: status === 'finished' ? '1fr 1fr' : '1fr', gap: 8 }}>
-          <div style={{ minWidth: 0 }}>
-            <label style={labelStyle}>Date Started</label>
+        <div className={status === 'finished' ? 'bf-pair' : undefined}>
+          <div>
+            <label className="bf-label" htmlFor={`${id}-started`}>Date Started</label>
             <input
+              id={`${id}-started`}
+              className="input-field"
               type="date"
               value={dateStarted}
               max={status === 'finished' ? dateFinished || today : today}
               onChange={e => setDateStarted(e.target.value)}
-              style={{ ...inputStyle, border: `1px solid ${errors.dateStarted ? '#ff4d6a' : 'var(--glass-stroke)'}` }}
+              {...invalid('dateStarted')}
             />
-            {errors.dateStarted && <p style={errStyle}>{errors.dateStarted}</p>}
+            {errorText('dateStarted')}
           </div>
           {status === 'finished' && (
-            <div style={{ minWidth: 0 }}>
-              <label style={labelStyle}>Date Finished *</label>
+            <div>
+              <label className="bf-label" htmlFor={`${id}-finished`}>Date Finished *</label>
               <input
+                id={`${id}-finished`}
+                className="input-field"
                 type="date"
                 value={dateFinished}
                 max={today}
                 onChange={e => setDateFinished(e.target.value)}
-                style={{ ...inputStyle, border: `1px solid ${errors.date ? '#ff4d6a' : 'var(--glass-stroke)'}` }}
+                {...invalid('date')}
               />
-              {errors.date && <p style={errStyle}>{errors.date}</p>}
+              {errorText('date')}
             </div>
           )}
         </div>
@@ -403,39 +419,28 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
 
       {/* Genre */}
       <div>
-        <label style={labelStyle}>Genre</label>
+        <label className="bf-label" htmlFor={`${id}-genre`}>Genre</label>
         <input
+          id={`${id}-genre`}
+          className="input-field"
           value={genre}
           onChange={e => { genreEdited.current = true; setGenre(e.target.value); }}
           placeholder="e.g. Fiction, Science"
-          style={inputStyle}
         />
       </div>
 
       {/* Expandable section for less common fields */}
-      <button
-        type="button"
-        onClick={() => setShowMore(!showMore)}
-        style={{
-          background: 'none',
-          border: 'none',
-          color: 'var(--text2)',
-          fontSize: 12,
-          cursor: 'pointer',
-          minHeight: 44,
-          fontFamily: 'var(--font-ui)',
-          textAlign: 'left' }}
-      >
-        {showMore ? '▾ Less options' : '▸ More options (series, tags, language, notes)'}
+      <button type="button" className={`bf-more${showMore ? ' is-open' : ''}`} aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
+        <Icon name="chevron" size={18} />
+        {showMore ? 'Less options' : 'More options (series, tags, language, notes)'}
       </button>
 
       {showMore && (
         <>
           <div>
-            <label style={labelStyle}>ISBN
-              <input value={isbn} onChange={e => setIsbn(e.target.value)} autoComplete="off" style={{ ...inputStyle, marginTop: 5 }} />
-            </label>
-            <button type="button" className="btn-ghost" disabled={isbnLoading} style={{ minHeight: 44, marginTop: 8, width: '100%' }} onClick={async () => {
+            <label className="bf-label" htmlFor={`${id}-isbn`}>ISBN</label>
+            <input id={`${id}-isbn`} className="input-field" value={isbn} onChange={e => setIsbn(e.target.value)} autoComplete="off" />
+            <button type="button" className="btn-quiet bf-lookup" disabled={isbnLoading} onClick={async () => {
               setIsbnError(null);
               if (!/^(?:\d{9}[\dXx]|\d{13})$/.test(isbn.replace(/[\s-]/g, ''))) { setIsbnError('Enter a 10 or 13 digit ISBN'); return; }
               setIsbnLoading(true);
@@ -455,23 +460,24 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
               } catch (error) { setIsbnError(error instanceof Error ? error.message : 'ISBN lookup failed'); }
               finally { setIsbnLoading(false); }
             }}>{isbnLoading ? 'Looking up...' : 'Fill from ISBN'}</button>
-            {isbnError && <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>{isbnError}</div>}
+            {isbnError && <p className="bf-error" role="alert">{isbnError}</p>}
           </div>
           {/* Series */}
           <div>
-            <span style={labelStyle}>Series</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 84px', gap: 8 }}>
+            <span className="bf-label">Series</span>
+            <div className="bf-series">
               <input
                 aria-label="Series name"
+                className="input-field"
                 value={series}
                 maxLength={200}
                 onChange={e => { seriesEdited.current = true; setSeries(e.target.value); }}
                 placeholder="Series name"
                 autoComplete="off"
-                style={{ ...inputStyle, minHeight: 44 }}
               />
               <input
                 aria-label="Book number in series"
+                className="input-field"
                 inputMode="decimal"
                 value={seriesIndex}
                 onChange={e => {
@@ -480,31 +486,28 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
                 }}
                 placeholder="No."
                 autoComplete="off"
-                style={{ ...inputStyle, minHeight: 44 }}
               />
             </div>
           </div>
 
           {/* Tags */}
           <div>
-            <label htmlFor="tag-input" style={labelStyle}>Tags</label>
+            <label htmlFor="tag-input" className="bf-label">Tags</label>
             {tags.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              <div className="bf-tags">
                 {tags.map(tag => (
-                  <span key={tag} className="badge badge-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 32, paddingRight: 0 }}>
-                    {tag}
-                    <button
-                      type="button"
-                      aria-label={`Remove tag ${tag}`}
-                      onClick={() => setTags(prev => prev.filter(t => t !== tag))}
-                      style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', minWidth: 44, minHeight: 44, margin: '-6px 0', fontSize: 16, lineHeight: 1 }}
-                    >×</button>
+                  <span key={tag} className="bf-tag">
+                    <span>{tag}</span>
+                    <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => setTags(prev => prev.filter(t => t !== tag))}>
+                      <Icon name="close" size={14} />
+                    </button>
                   </span>
                 ))}
               </div>
             )}
             <input
               id="tag-input"
+              className="input-field"
               value={tagDraft}
               disabled={tags.length >= MAX_TAGS}
               onChange={e => {
@@ -519,16 +522,14 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
               placeholder={tags.length >= MAX_TAGS ? 'Tag limit reached' : 'Add a tag, press Enter'}
               autoComplete="off"
               enterKeyHint="done"
-              style={{ ...inputStyle, minHeight: 44 }}
             />
             {shownSuggestions.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              <div className="bf-tags bf-tags--suggested">
                 {shownSuggestions.map(t => (
                   <button
                     key={t}
                     type="button"
-                    className="btn-ghost"
-                    style={{ minHeight: 44, padding: '0 12px', fontSize: 12 }}
+                    className="btn-quiet bf-suggestion"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => { addTags([t]); setTagDraft(''); }}
                   >+ {t}</button>
@@ -539,12 +540,8 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
 
           {/* Language */}
           <div>
-            <label style={labelStyle}>Language</label>
-            <select
-              value={language}
-              onChange={e => setLanguage(e.target.value)}
-              style={selectStyle}
-            >
+            <label className="bf-label" htmlFor={`${id}-language`}>Language</label>
+            <select id={`${id}-language`} className="input-field" value={language} onChange={e => setLanguage(e.target.value)}>
               <option value="">—</option>
               {LANGUAGES.map(l => (
                 <option key={l} value={l}>{l}</option>
@@ -554,39 +551,25 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
 
           {/* Notes */}
           <div>
-            <label style={labelStyle}>Notes</label>
+            <label className="bf-label" htmlFor={`${id}-notes`}>Notes</label>
             <textarea
+              id={`${id}-notes`}
+              className="input-field bf-notes"
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="Thoughts, quotes..."
-              rows={2}
-              style={{ ...inputStyle, resize: 'vertical' }}
+              rows={3}
             />
           </div>
         </>
       )}
 
-      {/* Buttons */}
-      <div style={{ display: 'flex', gap: 10, position: 'sticky', bottom: -20, background: 'var(--glass-menu)', borderTop: '1px solid var(--border)', padding: '10px 16px 20px', margin: '0 -16px -20px' }}>
-        <button
-          type="submit"
-          className="btn-primary"
-          style={{ flex: 1, opacity: saving ? 0.6 : 1 }}
-          disabled={saving}
-        >
+      <div className="bf-submit">
+        {saveError && <p className="bf-error" role="alert">{saveError}</p>}
+        <button type="submit" className="btn-primary" disabled={saving}>
           {saving ? 'Saving...' : book ? 'Save' : 'Add Book'}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="btn-ghost"
-          style={{ minWidth: 80, minHeight: 44 }}
-        >
-          Cancel
-        </button>
       </div>
-
-      {saveError && <p style={{ fontSize: 13, color: 'var(--red)' }}>{saveError}</p>}
     </form>
   );
 }

@@ -1,0 +1,8 @@
+.lb-swipe { position: relative; overflow: hidden; }
+.lb-swipe__action { position: absolute; inset: 0; display: flex; align-items: center; padding-inline: 20px; font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--bg); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.lb-swipe__action--left { justify-content: flex-end; background: var(--red); }
+.lb-swipe__action--right { justify-content: flex-start; background: var(--green); }
+.lb-swipe__action.is-shown { opacity: 1; }
+/* Opaque, so the action colour only shows where the row has moved away. */
+.lb-swipe__front { position: relative; touch-action: pan-y; z-index: 1; background: var(--bg); transition: transform .25s cubic-bezier(.4, 0, .2, 1); }
+.lb-swipe__action.is-dragging, .lb-swipe__front.is-dragging { transition: none; }

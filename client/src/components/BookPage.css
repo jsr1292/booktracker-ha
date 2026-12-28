@@ -1,0 +1,51 @@
+.bp { max-width: 520px; margin-inline: auto; overflow-wrap: anywhere; }
+.bp .bp-cover { width: 172px; margin: 0 auto; border-radius: 9px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+html.light .bp .bp-cover { box-shadow: 0 6px 18px rgba(20,20,40,.22); }
+.bp-title { margin-top: 22px; text-align: center; font-size: 27px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+.bp-author { margin-top: 4px; text-align: center; font-size: 16px; color: var(--text2); }
+.bp-series { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 44px; margin: 0 auto; padding: 0 8px; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: 14px; text-align: center; }
+button.bp-series { cursor: pointer; }
+.bp-series svg { flex-shrink: 0; }
+.bp-rating { margin-top: 10px; text-align: center; }
+.bp-stars { color: var(--gold); font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+
+.bp-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+.bp .bp-action { width: 100%; min-height: 48px; }
+.bp .page-progress__finish { min-height: 48px; margin-top: 10px; }
+.bp-error { color: var(--red); font-size: 13px; }
+
+.bp-facts { margin-top: 22px; color: var(--text2); font-size: 14px; line-height: 1.55; }
+.bp-community { margin-top: 4px; color: var(--text2); font-size: 13px; }
+.bp-community__score { color: var(--gold); }
+.bp-description { margin-top: 12px; font-size: 15.5px; line-height: 1.5; }
+.bp-description p, .bp-notes { white-space: pre-line; }
+.bp-heading { margin: 24px 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -.014em; }
+.bp-notes { font-size: 15.5px; line-height: 1.5; }
+.bp-text-button { display: inline-block; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.bp-add-note { width: 100%; color: var(--text3); font-weight: 400; }
+
+.bp-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.bp-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--fill-1); color: var(--text); font: inherit; font-size: 14px; }
+button.bp-tag { cursor: pointer; }
+
+.bp-history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.bp-history-head span { color: var(--text2); font-size: 13px; white-space: nowrap; }
+.bp-history { list-style: none; }
+.bp-history li { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.bp-history li + li { border-top: 1px solid var(--line); }
+.bp-history__dates { flex: 1; min-width: 0; font-size: 14px; }
+.bp-remove { display: grid; place-items: center; flex-shrink: 0; min-width: 44px; min-height: 44px; margin-right: -12px; border: 0; background: transparent; color: var(--text2); cursor: pointer; }
+
+.bp-works { display: flex; gap: 14px; margin-inline: -20px; padding: 6px 20px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 20px; list-style: none; }
+.bp-work { position: relative; flex: 0 0 104px; scroll-snap-align: start; }
+.bp-work button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bp-work__title { display: -webkit-box; margin-top: 7px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.bp-work__year { display: block; color: var(--text2); font-size: 11px; }
+.bp-work__add { position: absolute; top: 116px; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--bar); color: var(--text); }
+.bp-work__placeholder { aspect-ratio: 2 / 3; border-radius: 5px; background: var(--fill-1); }
+
+.bp-menu { display: flex; flex-direction: column; padding: 0 20px 16px; }
+.bp-menu button { min-height: 52px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.bp-menu button + button { border-top: 1px solid var(--line); }
+.bp-menu .bp-menu__delete { color: var(--red); }
+.bp-work .book-cover__author { display: none; } /* the heading names them, and the + sits there */

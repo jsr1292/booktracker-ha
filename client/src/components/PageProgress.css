@@ -1,0 +1,16 @@
+.page-progress { width: 100%; color: var(--text); }
+.page-progress__number-row { display: flex; align-items: baseline; gap: 8px; min-height: 44px; }
+.page-progress__number, .page-progress__input { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.page-progress__number { position: relative; min-width: 24px; cursor: pointer; text-align: left; }
+/* 44px to touch, without a gap after a dash or a short number. */
+.page-progress__number::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 100%; min-width: 44px; }
+.page-progress__input { font-size: 30px !important; /* index.css locks inputs to 16px */ appearance: textfield; -moz-appearance: textfield; width: 5ch; border-bottom: 1px solid var(--line); border-radius: 0; }
+.page-progress__total { font-size: 15px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.page-progress__slider { display: flex; align-items: center; height: 44px; margin-inline: -11px; padding-inline: 11px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: 8px; }
+.page-progress__slider:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.page-progress__track { position: relative; width: 100%; height: 4px; background: var(--fill-2); border-radius: 99px; }
+.page-progress__fill { display: block; height: 100%; background: var(--gold); border-radius: inherit; }
+.page-progress__thumb { position: absolute; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--gold); }
+.page-progress__error { margin: 8px 0; color: var(--red); font-size: 13px; }
+.page-progress__finish { width: 100%; margin-top: 12px; }
+.page-progress__input::-webkit-inner-spin-button { display: none; }

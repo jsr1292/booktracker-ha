@@ -4,7 +4,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { Book } from '../types';
 import ReadingTimeline from '../components/ReadingTimeline';
 import Dashboard from '../components/Dashboard';
-vi.mock('../components/AnimatedCounter', () => ({ default: ({ value }: { value: number }) => String(value) }));
 afterEach(cleanup);
 const year = new Date().getFullYear();
 const book: Book = { id: 1, title: 'Three reads', status: 'finished', created_at: '', updated_at: '',
@@ -21,7 +20,8 @@ test('timeline lists each completed read under its month and marks subsequent re
   expect(screen.getAllByText('Re-read')).toHaveLength(2);
 });
 test('Home annual goal includes history when a book is being re-read', () => {
-  render(createElement(Dashboard, { stats: null, books: [{ ...book, status: 'reading', date_finished: null }],
-    onAddBook: vi.fn(), onBookClick: vi.fn(), onNavigate: vi.fn(), readingGoal: 12 }));
-  expect(screen.getByRole('button', { name: '2/12' })).toBeTruthy();
+  render(createElement(Dashboard, { books: [{ ...book, status: 'reading', date_finished: null }], readingGoal: 12,
+    onSaveGoal: vi.fn(), onAddBook: vi.fn(), onBookClick: vi.fn(), onSaveProgress: vi.fn(), onFinishBook: vi.fn(),
+    onOpenLibrary: vi.fn(), onOpenStats: vi.fn(), onOpenAccount: vi.fn() }));
+  expect(screen.getByRole('button', { name: '2 of 12 books' })).toBeTruthy();
 });
