@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import BottomSheet from './BottomSheet';
+import PushScreen from './PushScreen';
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('PointerEvent', MouseEvent); vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 390, height: 500, top: 100 } as DOMRect); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 test('portal dialog focuses and returns focus after an animated close', () => {
@@ -47,4 +48,12 @@ test('the click generated after a short handle drag does not close it', () => {
   fireEvent.pointerDown(handle, { clientY: 100, button: 0 }); act(() => vi.advanceTimersByTime(1000));
   fireEvent.pointerMove(handle, { clientY: 130 }); fireEvent.pointerUp(handle); fireEvent.click(handle);
   act(() => vi.advanceTimersByTime(280)); expect(close).not.toHaveBeenCalled();
+});
+test('touches in a sheet or a pushed screen do not reach the page that opened it', () => {
+  const page = vi.fn();
+  render(<div onTouchStart={page} onTouchMove={page}><BottomSheet open onClose={vi.fn()}>In sheet</BottomSheet><PushScreen open onClose={vi.fn()} label="Book">In screen</PushScreen></div>);
+  for (const text of ['In sheet', 'In screen']) {
+    fireEvent.touchStart(screen.getByText(text), { touches: [{ clientY: 10 }] }); fireEvent.touchMove(screen.getByText(text), { touches: [{ clientY: 90 }] });
+  }
+  expect(page).not.toHaveBeenCalled();
 });

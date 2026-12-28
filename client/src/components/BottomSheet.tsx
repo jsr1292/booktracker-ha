@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react';
-import { createPortal } from 'react-dom';
+import ModalPortal from './ModalPortal';
 import { useDialogFocus } from './PushScreen';
 import './BottomSheet.css';
 
@@ -71,7 +71,7 @@ function Sheet({ open, onClose, title, children, onExited }: Props & { onExited:
     if (event.button !== 0 || (!handle && ((content.current?.scrollTop ?? 0) > 0 || event.pointerType === 'touch' || target.closest('button, input, textarea, select, a')))) return;
     start(event.clientY);
   };
-  return createPortal(<div className={`bottom-sheet-layer${leaving ? ' is-leaving' : ''}`}>
+  return <ModalPortal><div className={`bottom-sheet-layer${leaving ? ' is-leaving' : ''}`}>
     <button className="bottom-sheet__backdrop" aria-label="Close sheet" tabIndex={-1} onClick={() => close()} />
     <div ref={ref} className={`bottom-sheet${dragging ? ' is-dragging' : ''}${entering ? ' is-entering' : ''}`} onAnimationEnd={event => { if (event.target === event.currentTarget) setEntering(false); }} role="dialog" aria-modal="true" aria-label={title ?? 'Options'} tabIndex={-1}
       style={{ '--sheet-offset': `${offset}px` } as React.CSSProperties}
@@ -86,7 +86,7 @@ function Sheet({ open, onClose, title, children, onExited }: Props & { onExited:
       {title && <h2 className="bottom-sheet__title">{title}</h2>}
       <div ref={content} className="bottom-sheet__content">{children}</div>
     </div>
-  </div>, document.body);
+  </div></ModalPortal>;
 }
 
 export default function BottomSheet(props: Props): JSX.Element | null {

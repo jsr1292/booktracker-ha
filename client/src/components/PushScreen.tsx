@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
 import { pushOverlay } from '../lib/overlayHistory';
+import ModalPortal from './ModalPortal';
 import { HeaderButton } from './ScreenHeader';
 import './PushScreen.css';
 
@@ -57,10 +57,10 @@ function OpenScreen({ onClose, title, label, actions, children }: Omit<Props, 'o
     const release = pushOverlay(() => { clearTimeout(timer.current); latestClose.current(); });
     return () => { clearTimeout(timer.current); release(); };
   }, []);
-  return createPortal(<div ref={ref} className={`push-screen${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+  return <ModalPortal><div ref={ref} className={`push-screen${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
     <div className="push-screen__bar"><HeaderButton icon="back" label="Back" onClick={close}/><div className="push-screen__actions">{actions}</div></div>
     <div className="push-screen__body">{title && <h1>{title}</h1>}{children}</div>
-  </div>, document.body);
+  </div></ModalPortal>;
 }
 
 export default function PushScreen({ open, ...props }: Props): JSX.Element | null {

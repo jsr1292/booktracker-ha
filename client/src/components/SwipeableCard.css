@@ -4,5 +4,5 @@
 .lb-swipe__action--right { justify-content: flex-start; background: var(--green); }
 .lb-swipe__action.is-shown { opacity: 1; }
 /* Opaque, so the action colour only shows where the row has moved away. */
-.lb-swipe__front { position: relative; z-index: 1; background: var(--bg); transition: transform .25s cubic-bezier(.4, 0, .2, 1); }
+.lb-swipe__front { position: relative; touch-action: pan-y; z-index: 1; background: var(--bg); transition: transform .25s cubic-bezier(.4, 0, .2, 1); }
 .lb-swipe__action.is-dragging, .lb-swipe__front.is-dragging { transition: none; }

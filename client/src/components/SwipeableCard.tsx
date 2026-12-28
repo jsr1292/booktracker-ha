@@ -64,8 +64,7 @@ export default function SwipeableCard({
       return;
     }
 
-    // Horizontal swipe — prevent vertical scroll
-    e.preventDefault();
+    // Horizontal swipe. The browser leaves it to us (touch-action: pan-y); stop the page scrolling meanwhile.
     document.body.style.overflow = 'hidden';
     document.body.style.touchAction = 'none';
 
@@ -113,6 +112,16 @@ export default function SwipeableCard({
       setOffsetX(0);
     }
   }, [onSwipeLeft, onSwipeRight, autoThreshold]);
+
+  // The browser took the touch over (a scroll, a system gesture): put the row back, do nothing.
+  const handleTouchCancel = useCallback(() => {
+    setIsDragging(false);
+    directionLocked.current = null;
+    document.body.style.overflow = '';
+    document.body.style.touchAction = '';
+    offsetXRef.current = 0;
+    setOffsetX(0);
+  }, []);
 
   // Capture click events after a swipe to prevent inner onClick
   useEffect(() => {
@@ -165,6 +174,7 @@ export default function SwipeableCard({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
         style={{ transform: `translateX(${offsetX}px)` }}
       >
         {children}

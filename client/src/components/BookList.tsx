@@ -1,5 +1,4 @@
 import { useState, useMemo, useCallback, useEffect, useId, useRef } from 'react';
-import type { SyntheticEvent } from 'react';
 import type { Book } from '../types';
 import SwipeableCard from './SwipeableCard';
 import ScreenHeader, { HeaderButton } from './ScreenHeader';
@@ -175,9 +174,6 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh, onA
     try { localStorage.setItem(VIEW_KEY, next); } catch { /* Private mode: keep it for this visit. */ }
   };
 
-  // The sheet is portalled, but React events still bubble to PullToRefresh around this screen.
-  const keepTouch = (e: SyntheticEvent) => e.stopPropagation();
-
   return (
     <div className="lb">
       <ScreenHeader title="Library" actions={books.length > 0
@@ -253,45 +249,43 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh, onA
         </>
       )}
 
-      <div onTouchStart={keepTouch} onTouchMove={keepTouch} onTouchEnd={keepTouch}>
-        <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="Filter and sort">
-          <div className="lb-sheet">
-            <div className="segmented" role="group" aria-label="View">
-              {(['covers', 'list'] as const).map(v => (
-                <button key={v} type="button" className={`segmented-item${view === v ? ' active' : ''}`} aria-pressed={view === v} onClick={() => chooseView(v)}>
-                  {v === 'covers' ? 'Covers' : 'List'}
-                </button>
-              ))}
-            </div>
-            <div className="lb-fields">
-              <Select label="Sort" value={sortKey} onChange={v => setSortKey(v as SortKey)}>
-                {SORT_OPTIONS.map(opt => <option key={opt.key} value={opt.key}>{opt.label}</option>)}
-              </Select>
-              <Select label="Author" value={authorFilter} onChange={setAuthorFilter}>
-                <option value="">All</option>
-                {allAuthors.map(a => <option key={a} value={a}>{a}</option>)}
-              </Select>
-              <Select label="Genre" value={genreFilter} onChange={setGenreFilter}>
-                <option value="">All</option>
-                {allGenres.map(g => <option key={g} value={g}>{g}</option>)}
-              </Select>
-              {allSeries.length > 0 && (
-                <Select label="Series" value={seriesFilter} onChange={setSeriesFilter}>
-                  <option value="">All</option>
-                  {allSeries.map(x => <option key={x} value={x}>{x}</option>)}
-                </Select>
-              )}
-              {allTags.length > 0 && (
-                <Select label="Tag" value={tagFilter} onChange={setTagFilter}>
-                  <option value="">All</option>
-                  {allTags.map(x => <option key={x} value={x}>{x}</option>)}
-                </Select>
-              )}
-            </div>
-            <button type="button" className="btn-quiet" disabled={!sheetSet} onClick={clearSheet}>Clear</button>
+      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="Filter and sort">
+        <div className="lb-sheet">
+          <div className="segmented" role="group" aria-label="View">
+            {(['covers', 'list'] as const).map(v => (
+              <button key={v} type="button" className={`segmented-item${view === v ? ' active' : ''}`} aria-pressed={view === v} onClick={() => chooseView(v)}>
+                {v === 'covers' ? 'Covers' : 'List'}
+              </button>
+            ))}
           </div>
-        </BottomSheet>
-      </div>
+          <div className="lb-fields">
+            <Select label="Sort" value={sortKey} onChange={v => setSortKey(v as SortKey)}>
+              {SORT_OPTIONS.map(opt => <option key={opt.key} value={opt.key}>{opt.label}</option>)}
+            </Select>
+            <Select label="Author" value={authorFilter} onChange={setAuthorFilter}>
+              <option value="">All</option>
+              {allAuthors.map(a => <option key={a} value={a}>{a}</option>)}
+            </Select>
+            <Select label="Genre" value={genreFilter} onChange={setGenreFilter}>
+              <option value="">All</option>
+              {allGenres.map(g => <option key={g} value={g}>{g}</option>)}
+            </Select>
+            {allSeries.length > 0 && (
+              <Select label="Series" value={seriesFilter} onChange={setSeriesFilter}>
+                <option value="">All</option>
+                {allSeries.map(x => <option key={x} value={x}>{x}</option>)}
+              </Select>
+            )}
+            {allTags.length > 0 && (
+              <Select label="Tag" value={tagFilter} onChange={setTagFilter}>
+                <option value="">All</option>
+                {allTags.map(x => <option key={x} value={x}>{x}</option>)}
+              </Select>
+            )}
+          </div>
+          <button type="button" className="btn-quiet" disabled={!sheetSet} onClick={clearSheet}>Clear</button>
+        </div>
+      </BottomSheet>
     </div>
   );
 }
