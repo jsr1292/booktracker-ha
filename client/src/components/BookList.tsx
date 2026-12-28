@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import type { Book } from '../types';
 import SwipeableCard from './SwipeableCard';
+import ScreenHeader from './ScreenHeader';
 import { haptics } from '../lib/haptics';
 import { updateBook } from '../lib/db';
 import { localDateISO, swipeRightAction } from '../lib/utils';
@@ -13,8 +14,9 @@ export interface BookListProps {
   onDelete: (id: number) => void;
   onOpenDetail: (book: Book) => void;
   onRefresh?: () => Promise<void>;
-  /** Opens the library narrowed to a series or tag. A new `key` re-applies it. */
-  initialFilter?: { key: number; series?: string; tag?: string } | null;
+  onAddBook: () => void;
+  /** Opens the library narrowed to a series, tag or status. A new `key` re-applies it. */
+  initialFilter?: { key: number; series?: string; tag?: string; status?: Book['status'] } | null;
 }
 
 function formatDate(dateStr: string): string {
@@ -75,7 +77,7 @@ const filterLabelStyle: React.CSSProperties = {
 
 export default function BookList({ books, onDelete, onOpenDetail, onRefresh, initialFilter }: BookListProps) {
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<StatusFilter>('all');
+  const [status, setStatus] = useState<StatusFilter>(initialFilter?.status ?? 'all');
   const [sortKey, setSortKey] = useState<SortKey>('recent');
   const [authorFilter, setAuthorFilter] = useState('');
   const [genreFilter, setGenreFilter] = useState('');
@@ -84,7 +86,7 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh, ini
 
   useEffect(() => {
     if (!initialFilter) return;
-    setSearch(''); setStatus('all'); setAuthorFilter(''); setGenreFilter('');
+    setSearch(''); setStatus(initialFilter.status ?? 'all'); setAuthorFilter(''); setGenreFilter('');
     setSeriesFilter(initialFilter.series ?? '');
     setTagFilter(initialFilter.tag ?? '');
   }, [initialFilter?.key]);
@@ -187,14 +189,12 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh, ini
   );
 
   return (
+    <div>
+    <ScreenHeader title="Library" />
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 
-      {/* Header */}
-      <div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text)' }}>Library</div>
-        <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
-          {matches.length === books.length ? `${books.length} total` : `${matches.length} of ${books.length}`}
-        </div>
+      <div style={{ fontSize: 13, color: 'var(--text2)' }}>
+        {matches.length === books.length ? `${books.length} total` : `${matches.length} of ${books.length}`}
       </div>
 
       {/* Search */}
@@ -292,6 +292,7 @@ export default function BookList({ books, onDelete, onOpenDetail, onRefresh, ini
       {showPinned && rest.length > 0 && (reading.length > 0 || planned.length > 0)
         ? <Section title="Other books" count={rest.length} color="var(--text2)">{rest.map(row)}</Section>
         : rest.map(row)}
+    </div>
     </div>
   );
 }

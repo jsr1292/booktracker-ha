@@ -1,0 +1,8 @@
+.account-sheet { padding: 0 20px 16px; }
+.account-sheet__name { font-weight: 600; overflow-wrap: anywhere; }
+.account-sheet__sync { margin-bottom: 16px; font-size: 13px; color: var(--text2); }
+.account-sheet .segmented-item { min-height: 44px; }
+.account-sheet__rows { display: flex; flex-direction: column; margin-top: 12px; }
+.account-sheet__rows button { min-height: 52px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font-size: 15px; text-align: left; cursor: pointer; }
+.account-sheet__rows button:last-child { border-bottom: 0; }
+.account-sheet__rows .account-sheet__logout { color: var(--red); }

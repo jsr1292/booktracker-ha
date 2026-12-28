@@ -23,7 +23,7 @@ async function search() {
 
 test('heart quick adds a planned book once with work details', async () => {
   const onQuickAdd = vi.fn().mockResolvedValue(undefined);
-  render(<Recommendations books={[]} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
   await search();
   fireEvent.click(screen.getByRole('button', { name: /Add A Unique Result to library/ }));
   await waitFor(() => expect(onQuickAdd).toHaveBeenCalledWith(expect.objectContaining({ status: 'planned', openlibrary_key: '/works/OL1W', genre: 'Fantasy', description: 'A description' })));
@@ -32,7 +32,7 @@ test('heart quick adds a planned book once with work details', async () => {
 
 test('matching title and author fills the heart and prevents adding', async () => {
   const onQuickAdd = vi.fn();
-  render(<Recommendations books={[{ id: 1, title: ' a unique result ', author: 'WRITER' } as any]} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
+  render(<Recommendations books={[{ id: 1, title: ' a unique result ', author: 'WRITER' } as any]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
   await search();
   fireEvent.click(screen.getByRole('button', { name: /already in library/ }));
   expect(onQuickAdd).not.toHaveBeenCalled();
@@ -40,7 +40,7 @@ test('matching title and author fills the heart and prevents adding', async () =
 
 test('double tap creates one book even while details are pending', async () => {
   const onQuickAdd = vi.fn().mockResolvedValue(undefined);
-  render(<Recommendations books={[]} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
   await search();
   const heart = screen.getByRole('button', { name: /Add A Unique Result to library/ });
   fireEvent.click(heart);
@@ -51,7 +51,7 @@ test('double tap creates one book even while details are pending', async () => {
 test('details failure still adds the book', async () => {
   vi.mocked(fetchWorkDetails).mockRejectedValueOnce(new Error('details unavailable'));
   const onQuickAdd = vi.fn().mockResolvedValue(undefined);
-  render(<Recommendations books={[]} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
   await search();
   fireEvent.click(screen.getByRole('button', { name: /Add A Unique Result to library/ }));
   expect(await screen.findByRole('button', { name: /A Unique Result already in library/ })).toBeTruthy();
@@ -60,7 +60,7 @@ test('details failure still adds the book', async () => {
 
 test('add failure leaves heart empty with an error', async () => {
   const onQuickAdd = vi.fn().mockRejectedValueOnce(new Error('Save failed'));
-  render(<Recommendations books={[]} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={onQuickAdd} />);
   await search();
   fireEvent.click(screen.getByRole('button', { name: /Add A Unique Result to library/ }));
   expect(await screen.findByText('Save failed')).toBeTruthy();
@@ -69,14 +69,14 @@ test('add failure leaves heart empty with an error', async () => {
 });
 
 test('search results appear on the active Trending tab', async () => {
-  render(<Recommendations books={[]} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
   fireEvent.change(screen.getByPlaceholderText('Search any book or author...'), { target: { value: 'unique' } });
   expect(await screen.findByText('A Unique Result')).toBeTruthy();
 });
 
 test('Discover form add carries the work key', async () => {
   const onAddBook = vi.fn();
-  render(<Recommendations books={[]} onAddBook={onAddBook} onQuickAdd={vi.fn()} />);
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={onAddBook} onQuickAdd={vi.fn()} />);
   fireEvent.change(screen.getByPlaceholderText('Search any book or author...'), { target: { value: 'unique' } });
   await screen.findByText('A Unique Result');
   fireEvent.click(screen.getByText('A Unique Result'));
@@ -87,7 +87,7 @@ test('Discover form add carries the work key', async () => {
 test('the old wishlist key is cleared', () => {
   const removeItem = vi.fn();
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem });
-  render(<Recommendations books={[]} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
+  render(<Recommendations books={[]} onOpenAccount={vi.fn()} onAddBook={vi.fn()} onQuickAdd={vi.fn()} />);
   expect(removeItem).toHaveBeenCalledWith('wishlist');
   vi.unstubAllGlobals();
 });

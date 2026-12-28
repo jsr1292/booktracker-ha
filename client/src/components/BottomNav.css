@@ -18,10 +18,10 @@
 .bottom-nav .nav-tab-label { transform: scale(var(--s, 1)); }
 .bottom-nav .nav-tab:active svg { transform: scale(var(--s, 1)); }
 
-.bottom-nav .nav-tab.hot { color: var(--gold); }
+.bottom-nav .nav-tab.hot { color: var(--text); }
 /* before the first measure the active tab keeps a flat highlight */
 .bottom-nav .nav-tab.fallback {
-  color: var(--gold);
+  color: var(--text);
   background: var(--fill-2);
   box-shadow: var(--glass-highlight);
 }
@@ -29,7 +29,7 @@
 .nav-lens {
   position: absolute;
   z-index: 0;
-  top: 5px;
+  top: 4px;
   left: 0;
   height: 52px;
   width: 0;

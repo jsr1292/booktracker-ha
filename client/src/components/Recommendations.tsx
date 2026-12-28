@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { Book } from '../types';
 import ModalPortal from './ModalPortal';
+import ScreenHeader, { HeaderButton } from './ScreenHeader';
 import { getBooks } from '../lib/db';
 import {
   fetchTrending,
@@ -34,7 +35,7 @@ const GENRES = [
 
 const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese'];
 
-export default function Recommendations({ books, onAddBook, onQuickAdd }: { books: Book[]; onAddBook: (book: Partial<Book>) => void; onQuickAdd: (book: Partial<Book>) => Promise<void> }) {
+export default function Recommendations({ books, onAddBook, onQuickAdd, onOpenAccount }: { books: Book[]; onAddBook: (book: Partial<Book>) => void; onQuickAdd: (book: Partial<Book>) => Promise<void>; onOpenAccount: () => void }) {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [sections, setSections] = useState<{ title: string; books: Recommendation[]; loading: boolean }[]>([]);
   const [activeFilter, setActiveFilter] = useState<FilterMode>('all');
@@ -220,10 +221,11 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
   }, []);
 
   return (
+    <div>
+    <ScreenHeader title="Discover" actions={<HeaderButton icon="user" label="Account" onClick={onOpenAccount} />} />
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--text)', marginBottom: 4 }}>Discover</div>
-        <div style={{ fontSize: 11, color: 'var(--text2)' }}>
+        <div style={{ fontSize: 13, color: 'var(--text2)' }}>
           {searchQuery ? (searchLoading ? 'Searching...' : `${searchResults.length} results for "${searchQuery}"`)
             : activeTab === 'foryou' && preferences && !offlineError ? `${totalBooks} recommendations · based on your ${preferences.totalRated} rated books`
             : offlineError ? 'Connect to the internet to discover books' : 'Find your next book'}
@@ -352,6 +354,7 @@ export default function Recommendations({ books, onAddBook, onQuickAdd }: { book
           {!preferences && <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text2)', fontSize: 12 }}>Not enough data yet. Rate a few books to get personalized recommendations!</div>}
         </div>
       )}
+    </div>
     </div>
   );
 }

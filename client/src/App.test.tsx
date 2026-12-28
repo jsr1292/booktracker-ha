@@ -1,0 +1,124 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Book } from './types';
+import type { SyncStatus } from './lib/sync';
+import { localDateISO } from './lib/utils';
+
+const mocks = vi.hoisted(() => ({
+  getBooks: vi.fn(), getStats: vi.fn(), updateBook: vi.fn(),
+  dashboard: {} as {
+    books: Book[];
+    onSaveProgress: (b: Book, page: number | null) => Promise<void>;
+    onFinishBook: (b: Book) => Promise<void>;
+    onBookClick: (b: Book) => void;
+  },
+  syncListener: (_status: SyncStatus) => {},
+}));
+vi.mock('./lib/db', () => ({ ...mocks, createBook: vi.fn(), deleteBook: vi.fn(), exportBooks: vi.fn(), importBooks: vi.fn() }));
+vi.mock('./lib/sync', () => ({
+  fullSync: vi.fn().mockResolvedValue(undefined), startAutoSync: vi.fn(), stopAutoSync: vi.fn(), onBookChange: vi.fn(),
+  getSyncStatus: () => ({ state: 'idle', lastSyncedAt: null, errorMessage: null }),
+  subscribeSyncStatus: (listener: typeof mocks.syncListener) => { mocks.syncListener = listener; return () => {}; },
+}));
+vi.mock('./lib/auth', () => ({ isLoggedIn: () => true, getUsername: () => 'Juan', logout: vi.fn(), setOnAuthExpired: vi.fn(), changePassword: vi.fn() }));
+vi.mock('./lib/settings', () => ({ getReadingGoal: async () => 12, setReadingGoal: vi.fn() }));
+vi.mock('./components/Dashboard', () => ({ default: (props: typeof mocks.dashboard) => {
+  mocks.dashboard = props;
+  return <button onClick={() => props.onBookClick(props.books[0])}>Open book</button>;
+} }));
+vi.mock('./components/BarcodeScanner', () => ({ default: ({ onClose }: { onClose: () => void }) => <button onClick={onClose}>Cancel scan</button> }));
+vi.mock('./lib/openLibrary', () => ({ resolveAuthorKey: async () => null }));
+import App from './App';
+
+let books: Book[];
+beforeEach(() => {
+  vi.clearAllMocks();
+  const storage = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  });
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  books = [{ id: 1, title: 'The shelf', author: 'Writer', status: 'reading', current_page: 23, pages: 200,
+    date_finished: '2025-03-04', created_at: '', updated_at: '' }];
+  mocks.getBooks.mockImplementation(async () => books);
+  mocks.getStats.mockResolvedValue({ achievements: [] });
+  mocks.updateBook.mockImplementation(async (id: number, patch: Partial<Book>) => {
+    books = books.map(b => b.id === id ? { ...b, ...patch } : b);
+    return books.find(b => b.id === id);
+  });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+async function openApp() { render(<App />); await screen.findByRole('button', { name: 'Open book' }); }
+
+test('saveProgress refreshes the book; the latest toast replaces the previous one and Undo restores its value', async () => {
+  await openApp();
+  await act(() => mocks.dashboard.onSaveProgress(mocks.dashboard.books[0], 80));
+  expect(mocks.updateBook).toHaveBeenLastCalledWith(1, { current_page: 80 });
+  expect(mocks.dashboard.books[0].current_page).toBe(80);
+  await act(() => mocks.dashboard.onSaveProgress(mocks.dashboard.books[0], 90));
+  expect(screen.queryByText('Page 80')).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(mocks.dashboard.books[0].current_page).toBe(80));
+});
+
+test('clearing progress can be undone back to the exact previous value', async () => {
+  books[0].current_page = null;
+  await openApp();
+  await act(() => mocks.dashboard.onSaveProgress(mocks.dashboard.books[0], 20));
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(mocks.updateBook).toHaveBeenLastCalledWith(1, { current_page: null }));
+  await act(() => mocks.dashboard.onSaveProgress(mocks.dashboard.books[0], null));
+  expect(screen.getByText('Progress cleared')).toBeTruthy();
+});
+
+test('finishBook refreshes books and stats, and Undo restores status, date and current page exactly', async () => {
+  books[0].status = 'abandoned';
+  await openApp();
+  const before = { ...books[0] };
+  const statCalls = mocks.getStats.mock.calls.length;
+  await act(() => mocks.dashboard.onFinishBook(mocks.dashboard.books[0]));
+  expect(mocks.updateBook).toHaveBeenLastCalledWith(1, { status: 'finished', date_finished: localDateISO() });
+  expect(screen.getByText('Finished The shelf')).toBeTruthy();
+  expect(mocks.getStats.mock.calls.length).toBeGreaterThan(statCalls);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(mocks.updateBook).toHaveBeenLastCalledWith(1, {
+    status: before.status, date_finished: before.date_finished, current_page: before.current_page,
+  }));
+  await waitFor(() => expect(mocks.dashboard.books[0]).toEqual(before));
+});
+
+test('a failed save rejects to PageProgress and leaves the book unchanged', async () => {
+  await openApp();
+  mocks.updateBook.mockRejectedValueOnce(new Error('Offline save failed'));
+  await act(async () => { await expect(mocks.dashboard.onSaveProgress(mocks.dashboard.books[0], 80)).rejects.toThrow('Offline save failed'); });
+  expect(mocks.dashboard.books[0].current_page).toBe(23);
+  // PageProgress shows the reason itself, so there is no second, app-level toast.
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
+test('the dock + opens Add book, and cancelling a scan reopens the form', async () => {
+  await openApp();
+  const add = screen.getByTitle('Add book');
+  expect(add.closest('.tab-dock')).toBeTruthy();
+  fireEvent.click(add);
+  expect(await screen.findByPlaceholderText('Start typing a book title...')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add Book' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+  expect(screen.queryByPlaceholderText('Start typing a book title...')).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel scan' }));
+  expect(await screen.findByPlaceholderText('Start typing a book title...')).toBeTruthy();
+});
+
+test('a book removed by sync closes its full page', async () => {
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Open book' }));
+  expect(await screen.findByRole('dialog', { name: 'The shelf' })).toBeTruthy();
+  books = [];
+  await act(async () => { mocks.syncListener({ state: 'idle', lastSyncedAt: Date.now(), errorMessage: null }); });
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The shelf' })).toBeNull());
+});

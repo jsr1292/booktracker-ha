@@ -9,11 +9,11 @@ interface Props {
   book: Book;
   onEdit: () => void;
   onDelete: () => void;
-  onClose: () => void;
   openLibraryKey?: string;
   onAddBook?: (data: Partial<Book>) => void;
-  onSaveProgress?: (page: number) => Promise<Book>;
-  onMarkFinished?: () => Promise<Book>;
+  onSaveProgress: (page: number | null) => Promise<void>;
+  onMarkFinished: () => Promise<void>;
+  onStartReading: () => Promise<void>;
   /** Called after a reading-history change, with the updated book, so the caller can refresh. */
   onReread?: (book: Book) => void | Promise<void>;
   onOpenSeries?: (series: string) => void;
@@ -39,7 +39,7 @@ function formatDate(dateStr: string | null): string {
   });
 }
 
-export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openLibraryKey, onAddBook, onSaveProgress, onMarkFinished, onReread, onOpenSeries, onOpenTag }: Props) {
+export default function BookPage({ book, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgress, onMarkFinished, onReread, onOpenSeries, onOpenTag }: Props) {
   const [pageInput, setPageInput] = useState(book.current_page?.toString() ?? '');
   const [progressError, setProgressError] = useState<string | null>(null);
   useEffect(() => setPageInput(book.current_page?.toString() ?? ''), [book.id, book.current_page]);
@@ -130,7 +130,7 @@ export default function BookDetailSheet({ book, onEdit, onDelete, onClose, openL
   };
 
   return (
-    <div style={{ padding: '8px 20px 24px' }}>
+    <div style={{ paddingTop: 8 }}>
       {/* Cover + title block */}
       <div style={{ display: 'flex', gap: 16, marginBottom: 20 }}>
         {book.cover_url ? (

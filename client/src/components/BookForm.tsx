@@ -6,6 +6,7 @@ import type { BookResult } from '../api/bookLookup';
 import { lookupISBN } from '../api/bookLookup';
 import { cleanFormat, cleanSeriesIndex, cleanTags } from '../lib/bookFields';
 import { localDateISO } from '../lib/utils';
+import Icon from './Icon';
 
 const LANGUAGES = [
   'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese',
@@ -49,6 +50,8 @@ interface Props {
   initialData?: Partial<BookFormData>;
   onSave: (data: BookFormData) => Promise<void>;
   onCancel: () => void;
+  /** Offers a barcode scan beside the title search. */
+  onScan?: () => void;
   notice?: string | null;
   /** Tags already used in the library, offered as suggestions. */
   tagSuggestions?: string[];
@@ -92,7 +95,7 @@ const sectionStyle: React.CSSProperties = {
   gap: 14,
 };
 
-export default function BookForm({ book, initialData, onSave, onCancel, notice, tagSuggestions = [] }: Props) {
+export default function BookForm({ book, initialData, onSave, onCancel, notice, tagSuggestions = [], onScan }: Props) {
   const [title, setTitle] = useState(book?.title ?? initialData?.title ?? '');
   const [author, setAuthor] = useState(book?.author ?? initialData?.author ?? '');
   const [status, setStatus] = useState<'reading' | 'finished' | 'abandoned' | 'planned'>(
@@ -277,17 +280,20 @@ export default function BookForm({ book, initialData, onSave, onCancel, notice, 
       {/* Title with search */}
       <div>
         <label style={labelStyle}>Title *</label>
-        <div onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}>
-          <TitleSearch
-            value={title}
-            onChange={val => { selectionSeq.current++; setWorkKey(null); setTitle(val); setAutoFilled(false); setErrors(p => ({ ...p, title: '' })); }}
-            onSelect={handleSelect}
-            suggestions={showSuggestions ? suggestions : []}
-            searching={searching && showSuggestions}
-            error={error}
-            searched={searched && showSuggestions}
-            onSearch={q => { search(q); setShowSuggestions(true); }}
-          />
+        <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ flex: 1, minWidth: 0 }} onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}>
+            <TitleSearch
+              value={title}
+              onChange={val => { selectionSeq.current++; setWorkKey(null); setTitle(val); setAutoFilled(false); setErrors(p => ({ ...p, title: '' })); }}
+              onSelect={handleSelect}
+              suggestions={showSuggestions ? suggestions : []}
+              searching={searching && showSuggestions}
+              error={error}
+              searched={searched && showSuggestions}
+              onSearch={q => { search(q); setShowSuggestions(true); }}
+            />
+          </div>
+          {onScan && <button type="button" className="scan-button" aria-label="Scan barcode" title="Scan barcode" onClick={onScan}><Icon name="scan" /></button>}
         </div>
         {errors.title && <p style={errStyle}>{errors.title}</p>}
       </div>

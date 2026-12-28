@@ -13,7 +13,7 @@ const book = (id: number, status: Book['status']): Book => ({
   created_at: '2026-10-30T00:00:00.000Z', updated_at: '2026-10-30T00:00:00.000Z',
 });
 const list = (books: Book[]) =>
-  render(<BookList books={books} onDelete={vi.fn()} onOpenDetail={vi.fn()} />);
+  render(<BookList books={books} onDelete={vi.fn()} onOpenDetail={vi.fn()} onAddBook={vi.fn()} />);
 
 test('the total counts pinned reading and planned books', () => {
   list([book(1, 'reading'), book(2, 'planned'), book(3, 'finished')]);
@@ -85,9 +85,9 @@ test('tag filter narrows to books with that tag, and re-reads show a count', () 
 
 test('an initial filter from the detail sheet is applied, and a new key re-applies it', () => {
   const books = [{ ...book(1, 'finished'), tags: ['cozy'] }, { ...book(2, 'finished'), tags: ['grim'] }];
-  const { rerender } = render(<BookList books={books} onDelete={vi.fn()} onOpenDetail={vi.fn()} initialFilter={{ key: 1, tag: 'cozy' }} />);
+  const { rerender } = render(<BookList books={books} onDelete={vi.fn()} onOpenDetail={vi.fn()} onAddBook={vi.fn()} initialFilter={{ key: 1, tag: 'cozy' }} />);
   expect(screen.queryByText('Book 2')).toBeNull();
-  rerender(<BookList books={books} onDelete={vi.fn()} onOpenDetail={vi.fn()} initialFilter={{ key: 2, tag: 'grim' }} />);
+  rerender(<BookList books={books} onDelete={vi.fn()} onOpenDetail={vi.fn()} onAddBook={vi.fn()} initialFilter={{ key: 2, tag: 'grim' }} />);
   expect(screen.queryByText('Book 1')).toBeNull();
   expect(screen.getByText('Book 2')).toBeTruthy();
 });

@@ -7,6 +7,11 @@
 .screen-header__actions button { min-width: 44px; min-height: 44px; }
 .screen-header__title { margin: -52px 0 10px; min-height: 52px; padding-block: 8px; box-sizing: border-box; padding-right: 104px; font-size: 33px; font-weight: 700; line-height: 1.1; letter-spacing: -.022em; color: var(--text); overflow-wrap: anywhere; }
 .header-button { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: var(--fill-1); color: var(--text); cursor: pointer; }
+.sync-status { position: relative; }
+.sync-status__button { color: var(--red); }
+.sync-status__details { position: absolute; top: calc(100% + 6px); right: 0; width: max-content; min-width: 180px; max-width: 260px; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg2); box-shadow: var(--glass-shadow); font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
+.sync-status__details strong { color: var(--text); }
+.sync-status__error { color: var(--red); }
 .header-button__dot { position: absolute; right: 6px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--text); }
 .header-button:active { transform: scale(.97); transition: transform 100ms; }
 @media (prefers-reduced-motion: reduce) { .screen-header__bar::before, .screen-header__compact, .header-button { transition: none; } }

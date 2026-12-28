@@ -1,5 +1,5 @@
 import type { Book } from '../types';
-import type { StatKey } from './Dashboard';
+export type StatKey = 'books' | 'pages' | 'avg_length' | 'streak' | 'pace' | 'rating';
 import ModalPortal from './ModalPortal';
 
 interface Props {
