@@ -22,6 +22,7 @@ import AchievementConfetti from './components/AchievementConfetti';
 import BottomSheet from './components/BottomSheet';
 import BookPage from './components/BookPage';
 import type { BookFormDraft } from './components/BookForm';
+import ScreenHeader from './components/ScreenHeader';
 import { SkeletonHome, SkeletonLibrary } from './components/SkeletonCard';
 import { lookupISBN } from './api/bookLookup';
 import { getReadingGoal, setReadingGoal } from './lib/settings';
@@ -140,7 +141,6 @@ export default function App() {
   const [books, setBooks] = useState<Book[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [readingGoal, setReadingGoalState] = useState(12);
-  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | undefined>();
   const [initialFormData, setInitialFormData] = useState<BookFormDraft | undefined>(undefined);
@@ -162,7 +162,8 @@ export default function App() {
   const [toastAchievement, setToastAchievement] = useState<{ id: string; name: string; icon: string } | null>(null);
   const [confettiTarget, setConfettiTarget] = useState<{ x: number; y: number } | null>(null);
   const toastRef = useRef<HTMLDivElement>(null);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  // Until the first books arrive, an empty shelf means "not here yet", not "no books".
+  const [firstLoad, setFirstLoad] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { items: toasts, show: showToast, dismiss: dismissToast, reportError } = useToasts();
 
@@ -292,12 +293,14 @@ export default function App() {
   }, []);
 
   const handleAuthenticated = useCallback(async () => {
+    setFirstLoad(true);
     setIsAuthenticated(true);
     setUsername(getUsername());
     await fullSync(); // Wait for initial sync before starting auto-poll
     startAutoSync(60_000);
     // Fetch books/stats after auth so the main app has data
     await Promise.all([fetchBooks(), fetchStats()]);
+    setFirstLoad(false);
   }, [fetchBooks, fetchStats]);
 
   const handleOfflineMode = useCallback(() => {
@@ -320,8 +323,7 @@ export default function App() {
 
   useEffect(() => {
     Promise.all([fetchBooks(), fetchStats()]).finally(() => {
-      setLoading(false);
-      setIsInitialLoad(false);
+      setFirstLoad(false);
     });
   }, [fetchBooks, fetchStats]);
 
@@ -512,16 +514,7 @@ export default function App() {
     }
   };
 
-  if (loading || !authChecked) {
-    return (
-      <div className="loading-screen">
-        <div className="loading-text">
-          <span className="live-dot" />
-          Loading...
-        </div>
-      </div>
-    );
-  }
+  if (!authChecked) return null;
 
   // ── Auth gate ─────────────────────────────────────────────────────────
   if (!isAuthenticated) {
@@ -533,6 +526,8 @@ export default function App() {
     );
   }
 
+  const waitingForBooks = firstLoad && !books.length;
+
   return (
     <div className="app-shell">
       <input ref={fileInputRef} type="file" accept=".json" hidden onChange={handleImportFile} />
@@ -543,7 +538,7 @@ export default function App() {
         onLogout={() => { setShowAccount(false); handleLogout(); }} />
       <main className="page-container">
         <div key={page} className={`page-slide-${slideDir}`}>
-          {page === 'dashboard' && (isInitialLoad && !stats ? (
+          {page === 'dashboard' && (waitingForBooks ? (
             <SkeletonHome />
           ) : (
             <PullToRefresh onRefresh={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}>
@@ -554,7 +549,7 @@ export default function App() {
                 onOpenStats={() => navigateTo('stats')} onOpenAccount={() => setShowAccount(true)} />
             </PullToRefresh>
           ))}
-          {page === 'books' && (isInitialLoad && books.length === 0 ? (
+          {page === 'books' && (waitingForBooks ? (
             <SkeletonLibrary />
           ) : (
             <PullToRefresh onRefresh={fetchBooks}>
@@ -566,8 +561,10 @@ export default function App() {
             <Recommendations books={books} onAddBook={handleRecommendationAdd} onQuickAdd={handleRecommendationQuickAdd}
               onOpenAccount={() => setShowAccount(true)} />
           </Suspense></ErrorBoundary>}
-          {page === 'stats' && <ErrorBoundary><StatsScreen stats={stats} books={books} readingGoal={readingGoal}
-            onBookClick={openBook} onOpenYearReview={setReviewYear} onOpenAccount={() => setShowAccount(true)} onAddBook={handleAddBook} /></ErrorBoundary>}
+          {page === 'stats' && (waitingForBooks ? (
+            <div aria-busy="true"><ScreenHeader title="Stats" /><PageLoader /></div>
+          ) : <ErrorBoundary><StatsScreen stats={stats} books={books} readingGoal={readingGoal}
+            onBookClick={openBook} onOpenYearReview={setReviewYear} onOpenAccount={() => setShowAccount(true)} onAddBook={handleAddBook} /></ErrorBoundary>)}
         </div>
       </main>
 

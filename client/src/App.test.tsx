@@ -12,21 +12,23 @@ const mocks = vi.hoisted(() => ({
     onFinishBook: (b: Book) => Promise<void>;
     onBookClick: (b: Book) => void;
   },
-  syncListener: (_status: SyncStatus) => {},
+  syncListeners: new Set<(status: SyncStatus) => void>(),
+  loggedIn: true,
 }));
 vi.mock('./lib/db', () => ({ ...mocks, createBook: vi.fn(), deleteBook: vi.fn(), exportBooks: vi.fn(), importBooks: vi.fn() }));
 vi.mock('./api/bookLookup', async original => ({ ...await original<object>(), lookupISBN: mocks.lookupISBN }));
 vi.mock('./lib/sync', () => ({
   fullSync: vi.fn().mockResolvedValue(undefined), startAutoSync: vi.fn(), stopAutoSync: vi.fn(), onBookChange: vi.fn(),
   getSyncStatus: () => ({ state: 'idle', lastSyncedAt: null, errorMessage: null }),
-  subscribeSyncStatus: (listener: typeof mocks.syncListener) => { mocks.syncListener = listener; return () => {}; },
+  subscribeSyncStatus: (listener: (status: SyncStatus) => void) => { mocks.syncListeners.add(listener); return () => mocks.syncListeners.delete(listener); },
 }));
-vi.mock('./lib/auth', () => ({ isLoggedIn: () => true, getUsername: () => 'Juan', logout: vi.fn(), setOnAuthExpired: vi.fn(), changePassword: vi.fn() }));
+vi.mock('./lib/auth', () => ({ isLoggedIn: () => mocks.loggedIn, getUsername: () => 'Juan', logout: vi.fn(), setOnAuthExpired: vi.fn(), changePassword: vi.fn() }));
 vi.mock('./lib/settings', () => ({ getReadingGoal: async () => 12, setReadingGoal: vi.fn() }));
 vi.mock('./components/Dashboard', () => ({ default: (props: typeof mocks.dashboard) => {
   mocks.dashboard = props;
   return <button onClick={() => props.onBookClick(props.books[0])}>Open book</button>;
 } }));
+vi.mock('./components/AuthScreen', () => ({ default: ({ onAuthenticated }: { onAuthenticated: () => void }) => <button onClick={onAuthenticated}>Sign in</button> }));
 vi.mock('./components/BarcodeScanner', () => ({ default: ({ onClose, onDetected }: { onClose: () => void; onDetected: (isbn: string) => void }) => <><button onClick={onClose}>Cancel scan</button><button onClick={() => onDetected('9780141439587')}>Detect</button></> }));
 vi.mock('./lib/openLibrary', () => ({ resolveAuthorKey: async () => null, fetchWorkDetails: async () => ({}) }));
 import App from './App';
@@ -34,6 +36,7 @@ import App from './App';
 let books: Book[];
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.loggedIn = true;
   const storage = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -137,7 +140,7 @@ test('a book removed by sync closes its full page', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Open book' }));
   expect(await screen.findByRole('dialog', { name: 'The shelf' })).toBeTruthy();
   books = [];
-  await act(async () => { mocks.syncListener({ state: 'idle', lastSyncedAt: Date.now(), errorMessage: null }); });
+  await act(async () => { mocks.syncListeners.forEach(tell => tell({ state: 'idle', lastSyncedAt: Date.now(), errorMessage: null })); });
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The shelf' })).toBeNull());
 });
 
@@ -172,4 +175,33 @@ test('Back closes an untouched form, and asks before dropping typed text', async
   confirm.mockReturnValue(true);
   await back();
   expect(screen.queryByRole('dialog', { name: 'Add book' })).toBeNull();
+});
+
+test('while the first books load, each screen shows a placeholder instead of saying there are none', async () => {
+  let arrive = () => {};
+  mocks.getBooks.mockImplementation(() => new Promise(resolve => { arrive = () => resolve(books); }));
+  render(<App />);
+  const nav = await screen.findByRole('navigation');
+  for (const [tab, title] of [['Library', 'Library'], ['Stats', 'Stats'], ['Home', 'Reading']]) {
+    fireEvent.click(within(nav).getByRole('button', { name: tab }));
+    expect((await screen.findByRole('heading', { name: title })).closest('[aria-busy="true"]')).toBeTruthy();
+  }
+  expect(screen.queryByRole('button', { name: 'Open book' })).toBeNull();
+  await act(async () => arrive());
+  expect(screen.getByRole('button', { name: 'Open book' })).toBeTruthy();
+});
+
+test('signing in shows the placeholder until the books have synced', async () => {
+  mocks.loggedIn = false;
+  const shelf = books;
+  books = [];
+  render(<App />);
+  const signIn = await screen.findByRole('button', { name: 'Sign in' });
+  await act(async () => {});
+  let arrive = () => {};
+  mocks.getBooks.mockImplementation(() => new Promise(resolve => { arrive = () => resolve(shelf); }));
+  await act(async () => { fireEvent.click(signIn); });
+  expect(screen.getByRole('heading', { name: 'Reading' }).closest('[aria-busy="true"]')).toBeTruthy();
+  await act(async () => arrive());
+  expect(screen.getByRole('button', { name: 'Open book' })).toBeTruthy();
 });
