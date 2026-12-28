@@ -23,6 +23,7 @@ button.bp-series { cursor: pointer; }
 .bp-notes { font-size: 15.5px; line-height: 1.5; }
 .bp-text-button { display: inline-block; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .bp-add-note { width: 100%; color: var(--text3); font-weight: 400; }
+.bp-apple-link { display: flex; align-items: center; justify-content: center; width: fit-content; margin: 4px auto 0; text-decoration: none; }
 
 .bp-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .bp-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--fill-1); color: var(--text); font: inherit; font-size: 14px; }

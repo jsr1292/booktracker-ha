@@ -41,5 +41,13 @@ test('shows a network error message', async () => {
   vi.mocked(searchBooks).mockRejectedValue(new Error('offline'));
   render(<Harness />);
   fireEvent.change(screen.getByPlaceholderText('Start typing a book title...'), { target: { value: 'unknown' } });
-  expect(await screen.findByText("Couldn't reach Open Library. You can enter the details yourself.")).toBeTruthy();
+  expect(await screen.findByText("Couldn't search right now. You can enter the details yourself.")).toBeTruthy();
+});
+
+test('shows source-neutral progress and a quiet attribution after Apple results', () => {
+  const book = { source: 'apple' as const, title: 'Book', author: 'Writer', key: null, pages: null, genre: null, coverUrl: null, isbn: null, language: null, description: null };
+  const view = render(<TitleSearch value="Book" onChange={vi.fn()} onSelect={vi.fn()} suggestions={[]} searching error={false} searched={false} onSearch={vi.fn()} />);
+  expect(screen.getByText('Searching…')).toBeTruthy();
+  view.rerender(<TitleSearch value="Book" onChange={vi.fn()} onSelect={vi.fn()} suggestions={[book]} searching={false} error={false} searched onSearch={vi.fn()} />);
+  expect(screen.getByText('Results from Apple Books').classList.contains('ts-note')).toBe(true);
 });

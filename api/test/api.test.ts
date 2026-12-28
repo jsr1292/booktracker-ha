@@ -1,11 +1,13 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import Database from 'better-sqlite3';
 import { join } from 'node:path';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { clientBuildExists, startServer } from './helpers.js';
 import { safeIsbn, safeWorkKey, safeCurrentPage } from '../src/shared/validation.js';
 
@@ -22,6 +24,80 @@ after(async () => { await server?.stop(); });
 
 test('DATA_DIR isolates the database', () => {
   assert.ok(existsSync(join(server.dataDir, 'database.sqlite')));
+});
+
+test('Google lookup routes authenticate, hide the key, and report upstream failures safely', async () => {
+  const key = 'private-test-google-key';
+  const upstreamRequests: { url: string; key: string | undefined }[] = [];
+  let upstreamStatus = 200;
+  const upstream = createServer((req, res) => {
+    upstreamRequests.push({ url: req.url ?? '', key: req.headers['x-goog-api-key'] as string | undefined });
+    res.writeHead(upstreamStatus, { 'Content-Type': 'application/json' });
+    res.end(upstreamStatus === 200 ? JSON.stringify({ items: [{ volumeInfo: {
+      title: 'Example', authors: ['Writer'], industryIdentifiers: [{ identifier: '9780306406157' }],
+    } }] }) : JSON.stringify({ error: key }));
+  });
+  upstream.listen(0, '127.0.0.1');
+  await once(upstream, 'listening');
+  const address = upstream.address();
+  assert.ok(address && typeof address !== 'string');
+  const local = await startServer({ GOOGLE_BOOKS_KEY: ` ${key}\n`, BOOK_STORE_COUNTRY: 'US',
+    GOOGLE_BOOKS_URL: `http://127.0.0.1:${address.port}/volumes` });
+  try {
+    assert.equal((await local.request('/api/lookup/google/isbn/0306406152')).status, 401);
+    await local.createUser('google-reader');
+    const login = await local.request('/api/auth/login', { username: 'google-reader', password: 'test-password' });
+    const headers = { Authorization: `Bearer ${(await login.json()).token}` };
+    const config = await local.request('/api/lookup/config', undefined, headers);
+    assert.deepEqual(await config.json(), { google: true, country: 'us' });
+    assert.equal((await local.request('/api/lookup/google/isbn/bad', undefined, headers)).status, 400);
+    assert.equal((await local.request('/api/lookup/google/search?q=ab', undefined, headers)).status, 400);
+    const found = await local.request('/api/lookup/google/isbn/0306406152', undefined, headers);
+    assert.equal(found.status, 200);
+    assert.equal((await found.json()).book.title, 'Example');
+    assert.equal(upstreamRequests[0].key, key);
+    assert.ok(!upstreamRequests[0].url.includes(key));
+    upstreamStatus = 500;
+    const failed = await local.request('/api/lookup/google/search?q=Example', undefined, headers);
+    assert.equal(failed.status, 502);
+    assert.deepEqual(await failed.json(), { error: 'Google Books did not answer' });
+    assert.match(local.output, /Google Books answered 500/);
+    assert.ok(!local.output.includes(key));
+  } finally {
+    await local.stop();
+    await new Promise<void>((resolve, reject) => upstream.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test('Google routes return 503 without a key, while config still works', async () => {
+  const headers = { Authorization: `Bearer ${token}` };
+  assert.deepEqual(await (await server.request('/api/lookup/config', undefined, headers)).json(), { google: false, country: 'es' });
+  const response = await server.request('/api/lookup/google/search?q=Example', undefined, headers);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'Google Books is not set up' });
+});
+
+test('lookup CSP permits Apple artwork and direct Apple and BNE requests', async () => {
+  const local = await startServer({}, true);
+  try {
+    const response = await local.request('/');
+    assert.equal(response.status, 200);
+    const csp = response.headers.get('content-security-policy') ?? '';
+    assert.match(csp, /img-src[^;]*https:\/\/\*\.mzstatic\.com/);
+    assert.match(csp, /connect-src[^;]*https:\/\/itunes\.apple\.com/);
+    assert.match(csp, /connect-src[^;]*https:\/\/catalogo\.bne\.es/);
+  } finally { await local.stop(); }
+});
+
+test('add-on config has the Google key and country settings, and its start script mentions both', () => {
+  const config = JSON.parse(readFileSync(join(process.cwd(), '../addon/config.json'), 'utf8'));
+  assert.equal(config.options.google_books_key, '');
+  assert.equal(config.options.book_store_country, 'es');
+  assert.equal(config.schema.google_books_key, 'password?');
+  assert.equal(config.schema.book_store_country, 'match(^[a-z]{2}$)?');
+  const entrypoint = readFileSync(join(process.cwd(), '../addon/entrypoint.sh'), 'utf8');
+  assert.match(entrypoint, /export GOOGLE_BOOKS_KEY/);
+  assert.match(entrypoint, /export BOOK_STORE_COUNTRY/);
 });
 
 test('/api/stats returns 200 with a book present (GROUP_CONCAT regression)', async () => {
@@ -43,9 +119,11 @@ for (const path of ['/', '/index.html', '/sw.js']) {
     assert.equal(response.status, 200);
     const csp = response.headers.get('content-security-policy') ?? '';
     const connect = csp.split(';').find(directive => directive.trim().startsWith('connect-src')) ?? '';
+    const images = csp.split(';').find(directive => directive.trim().startsWith('img-src')) ?? '';
     for (const host of path === '/sw.js'
       ? ['https://fonts.googleapis.com', 'https://fonts.gstatic.com']
-      : ['https://openlibrary.org']) assert.ok(connect.includes(host), csp);
+      : ['https://openlibrary.org', 'https://itunes.apple.com', 'https://catalogo.bne.es']) assert.ok(connect.includes(host), csp);
+    if (path !== '/sw.js') assert.ok(images.includes('https://*.mzstatic.com'), csp);
   });
 }
 

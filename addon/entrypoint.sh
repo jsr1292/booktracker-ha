@@ -7,12 +7,18 @@ export JWT_SECRET
 if [ -f /data/options.json ]; then
   REGISTRATION_ENABLED=$(node -e "const o=require('/data/options.json'); console.log(o.registration_enabled||false)")
   ADMIN_KEY=$(node -e "const o=require('/data/options.json'); console.log(o.admin_key||'')")
+  GOOGLE_BOOKS_KEY=$(node -e "const o=require('/data/options.json'); process.stdout.write(o.google_books_key||'')")
+  BOOK_STORE_COUNTRY=$(node -e "const o=require('/data/options.json'); process.stdout.write(o.book_store_country||'es')")
 fi
 
 : "${REGISTRATION_ENABLED:=false}"
 : "${ADMIN_KEY:=}"
+: "${GOOGLE_BOOKS_KEY:=}"
+: "${BOOK_STORE_COUNTRY:=es}"
 export REGISTRATION_ENABLED
 export ADMIN_KEY
+export GOOGLE_BOOKS_KEY
+export BOOK_STORE_COUNTRY
 
 # Create users from config (runs in background, waits for API to start)
 if [ -f /data/options.json ]; then

@@ -4,6 +4,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { pickGenre, pickLanguage, isSupplementaryTitle } from './openLibrary';
 import * as openLibrary from './openLibrary';
 
+// Details for a pick come through completeBook; here it answers with whatever fetchWorkDetails is told to.
+vi.mock('./bookSources', () => ({ completeBook: async (picked: any) => ({ ...picked, ...await openLibrary.fetchWorkDetails(picked.key) }) }));
+
 vi.mock('../components/TitleSearch', () => ({
   useBookSearch: () => ({ suggestions: [], searching: false, error: false, searched: false, search: vi.fn() }),
   TitleSearch: ({ onSelect }: { onSelect: (book: any) => void }) => createElement('div', null,

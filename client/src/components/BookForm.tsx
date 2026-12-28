@@ -2,6 +2,7 @@ import { useState, useEffect, useId, useRef } from 'react';
 import type { Book } from '../types';
 import { TitleSearch, useBookSearch } from './TitleSearch';
 import { fetchWorkDetails } from '../lib/openLibrary';
+import { completeBook } from '../lib/bookSources';
 import type { BookResult } from '../api/bookLookup';
 import { lookupISBN } from '../api/bookLookup';
 import { cleanFormat, cleanSeriesIndex, cleanTags } from '../lib/bookFields';
@@ -39,7 +40,7 @@ interface BookFormData {
 }
 
 /** What was typed, handed out for a barcode scan and taken back as `initialData`. */
-export type BookFormDraft = Partial<BookFormData> & { seriesEdited?: boolean; genreEdited?: boolean };
+export type BookFormDraft = Partial<BookFormData> & { seriesEdited?: boolean; genreEdited?: boolean; typed?: string[] };
 
 type Format = 'paper' | 'ebook' | 'audio';
 const FORMATS: { key: Format; label: string }[] = [
@@ -120,6 +121,9 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
   const { suggestions, searching, error, searched, search } = useBookSearch();
 
   const selectionSeq = useRef(0);
+  /** Fields typed in since the last pick: its late details, or a scan that lacks them, must leave them alone. */
+  const typed = useRef(new Set(initialData?.typed));
+  const markEdited = (field: string) => { typed.current.add(field); };
   const genreEdited = useRef(!!initialData?.genreEdited);
 
   const fillSeries = (name?: string | null, index?: number | null) => {
@@ -137,16 +141,18 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
     const seq = selectionSeq.current;
     fetchWorkDetails(key).then(details => {
       if (!active || seq !== selectionSeq.current) return;
-      if (!(book?.genre ?? initialData?.genre) && !genreEdited.current) setGenre(details.genre ?? '');
-      if (!(book?.description ?? initialData?.description)) setDescription(details.description ?? '');
-      if (!initialData?.series) fillSeries(details.series, details.seriesIndex);
+      if (!(book?.genre ?? initialData?.genre) && !genreEdited.current && details.genre != null) setGenre(details.genre);
+      if (!(book?.description ?? initialData?.description) && details.description != null) setDescription(details.description);
+      if (!initialData?.series && details.series != null) fillSeries(details.series, details.seriesIndex);
     }).catch(() => {});
     return () => { active = false; };
   }, [book?.openlibrary_key, initialData?.openlibrary_key]);
 
   const handleSelect = (result: BookResult) => {
     const seq = ++selectionSeq.current;
+    typed.current = new Set();
     genreEdited.current = false;
+    // The pick replaces the last book whole, gaps included, so nothing of one book ends up on another.
     setTitle(result.title);
     setAuthor(result.author);
     setPages(result.pages?.toString() ?? '');
@@ -155,18 +161,26 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
     setDescription(result.description ?? '');
     setCoverUrl(result.coverUrl ?? '');
     setWorkKey(result.key);
-    setIsbn('');
+    setIsbn(result.isbn ?? '');
     setAutoFilled(true);
     setErrors(p => ({ ...p, title: '' }));
     fillSeries(result.series, result.seriesIndex);
-    if (result.key) {
-      fetchWorkDetails(result.key).then(details => {
-        if (seq !== selectionSeq.current) return;
-        if (!genreEdited.current) setGenre(details.genre ?? '');
-        setDescription(details.description ?? '');
-        if (details.series) fillSeries(details.series, details.seriesIndex);
-      });
-    }
+    // The rest arrives later: it only fills in, and never over something typed since.
+    void completeBook(result).then(details => {
+      if (seq !== selectionSeq.current) return;
+      const fill = (field: string, value: string | number | null, set: (value: string) => void) => {
+        if (value != null && value !== '' && !typed.current.has(field)) set(String(value));
+      };
+      fill('author', details.author, setAuthor);
+      fill('pages', details.pages, setPages);
+      fill('genre', details.genre, setGenre);
+      fill('language', details.language, setLanguage);
+      fill('isbn', details.isbn, setIsbn);
+      fill('description', details.description, setDescription);
+      fill('cover', details.coverUrl, setCoverUrl);
+      if (details.key) setWorkKey(details.key);
+      if (details.series) fillSeries(details.series, details.seriesIndex);
+    }).catch(() => {});
   };
 
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -185,7 +199,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
     return e;
   };
 
-  const scan = () => onScan?.({
+  const scan = () => { selectionSeq.current++; onScan?.({
     title, author, status,
     date_finished: dateFinished,
     date_started: dateStarted,
@@ -198,7 +212,8 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
     tags: cleanTags([...tags, tagDraft]).slice(0, MAX_TAGS),
     seriesEdited: seriesEdited.current,
     genreEdited: genreEdited.current,
-  });
+    typed: [...typed.current],
+  }); };
 
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -224,6 +239,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
     if (savingRef.current) return;
     const errs = validate();
     if (Object.keys(errs).length) { setErrors(errs); setFailedSubmits(n => n + 1); return; }
+    selectionSeq.current++;
     savingRef.current = true;
     setSaveError(null);
     setSaving(true);
@@ -305,7 +321,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
           id={`${id}-author-input`}
           className="input-field"
           value={author}
-          onChange={e => setAuthor(e.target.value)}
+          onChange={e => { markEdited('author'); setAuthor(e.target.value); }}
           placeholder="Author name"
           {...invalid('author')}
         />
@@ -352,7 +368,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
             autoComplete="off"
             enterKeyHint="done"
             value={pages}
-            onChange={e => setPages(e.target.value.replace(/\D/g, ''))}
+            onChange={e => { markEdited('pages'); setPages(e.target.value.replace(/\D/g, '')); }}
             placeholder="320"
             maxLength={6}
             {...invalid('pages')}
@@ -424,7 +440,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
           id={`${id}-genre`}
           className="input-field"
           value={genre}
-          onChange={e => { genreEdited.current = true; setGenre(e.target.value); }}
+          onChange={e => { markEdited('genre'); genreEdited.current = true; setGenre(e.target.value); }}
           placeholder="e.g. Fiction, Science"
         />
       </div>
@@ -439,25 +455,32 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
         <>
           <div>
             <label className="bf-label" htmlFor={`${id}-isbn`}>ISBN</label>
-            <input id={`${id}-isbn`} className="input-field" value={isbn} onChange={e => setIsbn(e.target.value)} autoComplete="off" />
+            <input id={`${id}-isbn`} className="input-field" value={isbn} onChange={e => { markEdited('isbn'); setIsbn(e.target.value); }} autoComplete="off" />
             <button type="button" className="btn-quiet bf-lookup" disabled={isbnLoading} onClick={async () => {
               setIsbnError(null);
               if (!/^(?:\d{9}[\dXx]|\d{13})$/.test(isbn.replace(/[\s-]/g, ''))) { setIsbnError('Enter a 10 or 13 digit ISBN'); return; }
               setIsbnLoading(true);
+              // This can take seconds: what was typed meanwhile stays, and a book picked meanwhile (a new set) wins.
+              const typedThen = typed.current;
+              const ifEmpty = (found: string | null) => (now: string) => now.trim() ? now : found ?? '';
+              const ifUnchanged = (before: string, found: string) => (now: string) => now === before ? found : now;
               try {
                 const result = await lookupISBN(isbn.trim());
+                if (typed.current !== typedThen) return;
                 if (!result) { setIsbnError('ISBN not found'); return; }
-                setPages(result.pages?.toString() ?? '');
+                selectionSeq.current++;
+                ['pages', 'language', 'isbn'].forEach(field => typed.current.delete(field));
+                setPages(ifUnchanged(pages, result.pages?.toString() ?? ''));
                 setCoverUrl(result.coverUrl ?? '');
-                setLanguage(result.language ?? '');
-                if (!genre.trim()) setGenre(result.genre ?? '');
-                if (!description.trim()) setDescription(result.description ?? '');
-                if (!title.trim()) setTitle(result.title);
-                if (!author.trim()) setAuthor(result.author);
+                setLanguage(ifUnchanged(language, result.language ?? ''));
+                setGenre(ifEmpty(result.genre));
+                setDescription(ifEmpty(result.description));
+                setTitle(ifEmpty(result.title));
+                setAuthor(ifEmpty(result.author));
                 setWorkKey(result.key);
                 fillSeries(result.series, result.seriesIndex);
-                setIsbn(result.isbn ?? isbn.trim());
-              } catch (error) { setIsbnError(error instanceof Error ? error.message : 'ISBN lookup failed'); }
+                setIsbn(ifUnchanged(isbn, result.isbn ?? isbn.trim()));
+              } catch (error) { if (typed.current === typedThen) setIsbnError(error instanceof Error ? error.message : 'ISBN lookup failed'); }
               finally { setIsbnLoading(false); }
             }}>{isbnLoading ? 'Looking up...' : 'Fill from ISBN'}</button>
             {isbnError && <p className="bf-error" role="alert">{isbnError}</p>}
@@ -541,7 +564,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
           {/* Language */}
           <div>
             <label className="bf-label" htmlFor={`${id}-language`}>Language</label>
-            <select id={`${id}-language`} className="input-field" value={language} onChange={e => setLanguage(e.target.value)}>
+            <select id={`${id}-language`} className="input-field" value={language} onChange={e => { markEdited('language'); setLanguage(e.target.value); }}>
               <option value="">—</option>
               {LANGUAGES.map(l => (
                 <option key={l} value={l}>{l}</option>

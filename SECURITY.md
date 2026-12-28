@@ -20,8 +20,8 @@ I'll respond within 48 hours and work on a fix.
 
 ### Data
 - All data stored locally in **SQLite** (`/data/database.sqlite`)
-- No cloud syncing, no telemetry, no data leaves your network
-- Outbound calls only to public book APIs (Open Library, Google Books) — read-only
+- No cloud syncing or telemetry; saved books stay in the local database. Lookup terms and ISBNs are sent to the book APIs below.
+- Outbound read-only book lookups use Open Library, Apple Books, Google Books (optional API key), and the Biblioteca Nacional de España (BNE)
 - Database persists across addon updates
 
 ### Network
@@ -32,6 +32,7 @@ I'll respond within 48 hours and work on a fix.
 ### Secrets
 - **JWT_SECRET**: Auto-generated at container start (random 64-byte hex)
 - **admin_key**: Set by user in addon options, used for creating new users
+- **google_books_key**: Optional add-on setting, sent to Google Books in a server-side request header
 - Always use HTTPS when exposing publicly — admin_key is sent in request body
 
 ### Recommendations

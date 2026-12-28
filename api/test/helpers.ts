@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const apiRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const clientBuildExists = existsSync(join(apiRoot, '../client/dist/index.html'));
 
-export async function startServer() {
+export async function startServer(extraEnv: Record<string, string> = {}, clientFixture = false) {
   const root = await mkdtemp(join(tmpdir(), 'booktracker-api-test-'));
   // Isolate even the pre-DATA_DIR implementation from the developer's local data.
   await cp(join(apiRoot, 'src'), join(root, 'src'), { recursive: true });
@@ -19,6 +19,10 @@ export async function startServer() {
   if (clientBuildExists) {
     await mkdir(join(root, 'dist-client'), { recursive: true });
     await cp(join(apiRoot, '../client/dist'), join(root, 'dist-client/dist'), { recursive: true });
+  }
+  if (clientFixture && !clientBuildExists) {
+    await mkdir(join(root, 'dist-client', 'dist'), { recursive: true });
+    await writeFile(join(root, 'dist-client', 'dist', 'index.html'), '<html><body>Fixture</body></html>');
   }
   const socket = createServer();
   try {
@@ -36,7 +40,7 @@ export async function startServer() {
     cwd: root,
     env: { ...process.env, PORT: String(port), DATA_DIR: dataDir,
       JWT_SECRET: 'isolated-test-secret-at-least-thirty-two-characters', ADMIN_KEY: adminKey,
-      REGISTRATION_ENABLED: 'false' },
+      REGISTRATION_ENABLED: 'false', GOOGLE_BOOKS_KEY: '', BOOK_STORE_COUNTRY: 'es', ...extraEnv },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';
@@ -63,7 +67,7 @@ export async function startServer() {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   } catch (error) { await stop(); throw error; }
-  return { url, dataDir, request, stop,
+  return { url, dataDir, request, stop, get output() { return output; },
     async createUser(username: string, password = 'test-password', headers: Record<string, string> = {}) {
       const response = await request('/api/admin/create-user', { adminKey, username, password }, headers);
       if (response.status !== 201) throw new Error(`Create user: ${response.status} ${await response.text()}`);

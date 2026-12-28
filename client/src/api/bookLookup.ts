@@ -1,7 +1,11 @@
-/** Open Library lookup for the add-a-book form. */
-import * as ol from '../lib/openLibrary';
+/** Source-independent lookup for the add-a-book form. */
+import { lookupByIsbn, searchByTitle } from '../lib/bookSources';
+
+export type BookSource = 'google' | 'openLibrary' | 'bne' | 'apple';
 
 export interface BookResult {
+  // Optional for existing callers constructing picks; all new lookups set it.
+  source?: BookSource;
   key: string | null;
   description: string | null;
   title: string;
@@ -15,25 +19,10 @@ export interface BookResult {
   seriesIndex?: number | null;
 }
 
-function fromOpenLibrary(r: ol.OLSearchResult): BookResult {
-  return {
-    key: r.key, title: r.title || 'Unknown', author: r.author || 'Unknown',
-    pages: r.pages, genre: r.genre, coverUrl: r.coverUrl, isbn: null,
-    description: r.description, language: r.language,
-  };
-}
-
 export async function lookupISBN(isbn: string): Promise<BookResult | null> {
-  const normalized = isbn.replace(/[\s-]/g, '').toUpperCase();
-  const hit = await ol.lookupIsbn(normalized);
-  if (!hit) return null;
-  return { key: hit.workKey, title: hit.title, author: hit.author, pages: hit.pages,
-    genre: hit.genre, coverUrl: hit.coverUrl, isbn: normalized, language: hit.language,
-    description: hit.description,
-    series: hit.series ?? null, seriesIndex: hit.seriesIndex ?? null };
+  return lookupByIsbn(isbn);
 }
 
 export async function searchBooks(query: string): Promise<BookResult[]> {
-  if (query.trim().length < 3) return [];
-  return (await ol.searchOpenLibrary(query, 6, 'q')).map(fromOpenLibrary);
+  return searchByTitle(query);
 }

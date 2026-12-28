@@ -17,6 +17,17 @@ const book = (current_page: number | null, pages: number | null = 100): Book => 
 });
 const props = { onEdit: vi.fn(), onDelete: vi.fn(), onSaveProgress: vi.fn(), onMarkFinished: vi.fn(), onStartReading: vi.fn() };
 
+test('links an Apple cover under the image with a quiet, safe external link', () => {
+  const { rerender } = render(<BookPage book={finished({ cover_url: 'https://is1-ssl.mzstatic.com/image/thumb/book/100x100bb.jpg#apple=es/123' })} {...props} />);
+  const link = screen.getByRole('link', { name: 'View in Apple Books' });
+  expect(link.getAttribute('href')).toBe('https://books.apple.com/es/book/id123');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+  expect(link.classList.contains('bp-apple-link')).toBe(true);
+  rerender(<BookPage book={finished({ cover_url: 'https://covers.openlibrary.org/b/id/1-L.jpg' })} {...props} />);
+  expect(screen.queryByRole('link', { name: 'View in Apple Books' })).toBeNull();
+});
+
 const finishButtons = () => screen.queryAllByRole('button', { name: 'Mark as finished' });
 const typePage = (from: string, to: string) => {
   fireEvent.click(screen.getByRole('button', { name: `${from}, edit` }));

@@ -5,7 +5,7 @@ import type { SyncStatus } from './lib/sync';
 import { localDateISO } from './lib/utils';
 
 const mocks = vi.hoisted(() => ({
-  getBooks: vi.fn(), getStats: vi.fn(), updateBook: vi.fn(), lookupISBN: vi.fn(),
+  getBooks: vi.fn(), getStats: vi.fn(), updateBook: vi.fn(), lookupISBN: vi.fn(), searchBooks: vi.fn(), createBook: vi.fn(),
   dashboard: {} as {
     books: Book[];
     onSaveProgress: (b: Book, page: number | null) => Promise<void>;
@@ -15,8 +15,9 @@ const mocks = vi.hoisted(() => ({
   syncListeners: new Set<(status: SyncStatus) => void>(),
   loggedIn: true,
 }));
-vi.mock('./lib/db', () => ({ ...mocks, createBook: vi.fn(), deleteBook: vi.fn(), exportBooks: vi.fn(), importBooks: vi.fn() }));
-vi.mock('./api/bookLookup', async original => ({ ...await original<object>(), lookupISBN: mocks.lookupISBN }));
+vi.mock('./lib/db', () => ({ ...mocks, deleteBook: vi.fn(), exportBooks: vi.fn(), importBooks: vi.fn() }));
+vi.mock('./api/bookLookup', async original => ({ ...await original<object>(), lookupISBN: mocks.lookupISBN, searchBooks: mocks.searchBooks }));
+vi.mock('./lib/bookSources', () => ({ completeBook: async (book: object) => book }));
 vi.mock('./lib/sync', () => ({
   fullSync: vi.fn().mockResolvedValue(undefined), startAutoSync: vi.fn(), stopAutoSync: vi.fn(), onBookChange: vi.fn(),
   getSyncStatus: () => ({ state: 'idle', lastSyncedAt: null, errorMessage: null }),
@@ -133,6 +134,54 @@ test.each([
   fireEvent.click(await screen.findByRole('button', { name: 'Detect' }));
   expect(await screen.findByDisplayValue(title)).toBeTruthy();
   expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('planned');
+});
+
+test('a scanned book takes nothing from the one picked before it, and keeps what was typed', async () => {
+  mocks.searchBooks.mockResolvedValue([{ source: 'apple', title: 'Emma', author: 'Jane Austen', pages: 474, genre: 'Romance', language: 'English',
+    description: 'About Emma', coverUrl: 'https://is1-ssl.mzstatic.com/emma/600x600bb.jpg#apple=es/12', isbn: null, key: '/works/OL1W', series: 'Emmas', seriesIndex: 1 }]);
+  mocks.lookupISBN.mockResolvedValue({ source: 'bne', title: 'Maite', author: 'Fernando Aramburu', pages: null, genre: null, language: null,
+    description: null, coverUrl: null, isbn: '9780141439587', key: null, series: null, seriesIndex: null });
+  mocks.createBook.mockResolvedValue(books[0]);
+  await openApp();
+  fireEvent.click(screen.getByTitle('Add book'));
+  fireEvent.change(await screen.findByPlaceholderText('Start typing a book title...'), { target: { value: 'emma' } });
+  fireEvent.mouseDown(await screen.findByRole('button', { name: /Jane Austen/ }));
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'planned' } });
+  fireEvent.change(screen.getByLabelText('Pages'), { target: { value: '222' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Detect' }));
+  await screen.findByDisplayValue('Maite');
+  fireEvent.click(screen.getByRole('button', { name: 'Add Book' }));
+  await waitFor(() => expect(mocks.createBook).toHaveBeenCalledWith(expect.objectContaining({ title: 'Maite', author: 'Fernando Aramburu',
+    status: 'planned', pages: 222, genre: null, language: null, description: null, cover_url: null, openlibrary_key: null, series: null, series_index: null })));
+});
+
+test('a second scan takes nothing from the first, not even in place of something typed', async () => {
+  const book = { author: 'Writer', genre: null, language: null, description: null, coverUrl: null, isbn: '9780141439587', key: null };
+  mocks.lookupISBN.mockResolvedValueOnce({ ...book, title: 'First', pages: 474 }).mockResolvedValueOnce({ ...book, title: 'Second', pages: null });
+  await openApp();
+  fireEvent.click(screen.getByTitle('Add book'));
+  fireEvent.change(await screen.findByLabelText('Pages'), { target: { value: '222' } });
+  for (const [title, pages] of [['First', '474'], ['Second', '']]) {
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Detect' }));
+    await screen.findByDisplayValue(title);
+    expect((screen.getByLabelText('Pages') as HTMLInputElement).value).toBe(pages);
+  }
+});
+
+test('a genre typed and cleared does not hold on to the genre of the first of two scans', async () => {
+  const book = { author: 'Writer', pages: null, language: null, description: null, coverUrl: null, isbn: '9780141439587', key: null };
+  mocks.lookupISBN.mockResolvedValueOnce({ ...book, title: 'First', genre: 'Fantasy' }).mockResolvedValueOnce({ ...book, title: 'Second', genre: 'History' });
+  await openApp();
+  fireEvent.click(screen.getByTitle('Add book'));
+  for (const genre of ['Mystery', '']) fireEvent.change(await screen.findByLabelText('Genre'), { target: { value: genre } });
+  for (const [title, genre] of [['First', 'Fantasy'], ['Second', 'History']]) {
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Detect' }));
+    await screen.findByDisplayValue(title);
+    expect((screen.getByLabelText('Genre') as HTMLInputElement).value).toBe(genre);
+  }
 });
 
 test('a book removed by sync closes its full page', async () => {
