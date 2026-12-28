@@ -543,8 +543,22 @@ export async function searchOpenLibrary(
   field: 'title' | 'q' = 'title',
 ): Promise<OLSearchResult[]> {
   if (!query.trim()) return [];
+  return searchWorks(`${field}=${encodeURIComponent(query)}`, maxResults);
+}
+
+/**
+ * Works by title and author as separate fields. One phrase holding both can find nothing:
+ * "Reina roja Juan Gómez-Jurado" has no results, the two fields have several (2026-12-28).
+ */
+export async function findOpenLibraryWorks(title: string, author: string): Promise<OLSearchResult[]> {
+  // One name is enough, and Open Library lists co-authors in its own way.
+  const [name] = author.split(/\s*(?:,|;|&|\sy\s|\sand\s)\s*/i);
+  return searchWorks(`title=${encodeURIComponent(title)}&author=${encodeURIComponent(name)}`, 8);
+}
+
+async function searchWorks(params: string, maxResults: number): Promise<OLSearchResult[]> {
   {
-    const url = `${OL_BASE}/search.json?${field}=${encodeURIComponent(query)}&limit=${maxResults * 4}&fields=${SEARCH_FIELDS}`;
+    const url = `${OL_BASE}/search.json?${params}&limit=${maxResults * 4}&fields=${SEARCH_FIELDS}`;
     const data = await olFetchJson(url);
     if (!data.docs?.length) return [];
     const filtered = data.docs

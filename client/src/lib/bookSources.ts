@@ -140,8 +140,11 @@ export async function completeBook(picked: BookResult): Promise<BookResult> {
     const query = `${picked.title} ${picked.author}`;
     const [openLibrary, google, apple] = await Promise.all([
       ask(async () => {
-        const hit = (await ol.searchOpenLibrary(query, 8, 'q')).find(book => sameBook(picked, book));
-        if (!hit) return null;
+        // Open Library often splits one book over several records, each with its own gaps.
+        const hits = (await ol.findOpenLibraryWorks(picked.title, picked.author)).filter(book => sameBook(picked, book));
+        if (!hits.length) return null;
+        const hit = { ...hits[0], pages: hits.find(book => book.pages)?.pages ?? null,
+          coverUrl: hits.find(book => book.coverUrl)?.coverUrl ?? null };
         const details = hit.key ? await ol.fetchWorkDetails(hit.key).catch(() => null) : null;
         return { ...fromOl(hit), description: details?.description ?? hit.description, genre: details?.genre ?? hit.genre,
           series: details?.series ?? null, seriesIndex: details?.seriesIndex ?? null };

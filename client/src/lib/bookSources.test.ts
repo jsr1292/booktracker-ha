@@ -9,7 +9,7 @@ vi.mock('./auth', () => ({ fetchLookupConfig: vi.fn(), fetchGoogleIsbn: vi.fn(),
 vi.mock('./appleBooks', () => ({ searchApple: vi.fn(), findApple: vi.fn() }));
 vi.mock('./bne', () => ({ lookupBne: vi.fn() }));
 vi.mock('./openLibrary', async importOriginal => ({ ...await importOriginal<typeof import('./openLibrary')>(),
-  lookupIsbn: vi.fn(), searchOpenLibrary: vi.fn(), fetchWorkDetails: vi.fn() }));
+  lookupIsbn: vi.fn(), searchOpenLibrary: vi.fn(), findOpenLibraryWorks: vi.fn(), fetchWorkDetails: vi.fn() }));
 
 let sources: typeof import('./bookSources');
 const identity = { title: 'Reina roja', author: 'Juan Gómez-Jurado' };
@@ -31,6 +31,7 @@ beforeEach(async () => {
   vi.mocked(auth.fetchGoogleSearch).mockResolvedValue({ books: [googleBook] });
   vi.mocked(ol.lookupIsbn).mockResolvedValue(olBook);
   vi.mocked(ol.searchOpenLibrary).mockResolvedValue([olSearchBook()]);
+  vi.mocked(ol.findOpenLibraryWorks).mockResolvedValue([olSearchBook()]);
   vi.mocked(ol.fetchWorkDetails).mockResolvedValue({ description: olBook.description, genre: olBook.genre, series: olBook.series, seriesIndex: 1 });
   vi.mocked(apple.findApple).mockResolvedValue(appleBook);
   vi.mocked(apple.searchApple).mockResolvedValue([appleBook]);
@@ -214,8 +215,15 @@ test('completion applies field priorities, preserves pick identity and never mut
     coverUrl: olBook.coverUrl, key: olBook.workKey, series: olBook.series, seriesIndex: 1 });
   expect(picked).toEqual(original); expect(apple.findApple).not.toHaveBeenCalled();
   expect(ol.fetchWorkDetails).toHaveBeenCalledWith(olBook.workKey);
-  expect(ol.searchOpenLibrary).toHaveBeenCalledWith(expect.stringContaining(picked.author), 8, 'q');
+  expect(ol.findOpenLibraryWorks).toHaveBeenCalledWith(picked.title, picked.author);
   expect(auth.fetchGoogleSearch).toHaveBeenCalledWith(expect.stringContaining(picked.author), expect.any(AbortSignal));
+});
+
+test('completion takes what the best Open Library match lacks from its other matches', async () => {
+  vi.mocked(auth.fetchLookupConfig).mockResolvedValue({ google: false, country: 'es' });
+  vi.mocked(ol.findOpenLibraryWorks).mockResolvedValue([{ ...olSearchBook(), pages: null, coverUrl: null },
+    { ...olSearchBook(), author: 'Jane Smith', pages: 999 }, { ...olSearchBook(), key: '/works/OL2W', pages: 568 }]);
+  expect(await sources.completeBook(pick())).toMatchObject({ key: olBook.workKey, pages: 568, coverUrl: olBook.coverUrl });
 });
 
 test('completion asks Apple for picks from other providers', async () => {
@@ -225,7 +233,7 @@ test('completion asks Apple for picks from other providers', async () => {
 
 test.each(['another author', 'summary'])('completion ignores a same-titled %s from every source', async variant => {
   const wrong = variant === 'another author' ? { author: 'Jane Smith' } : { title: 'Reina roja: summary' };
-  vi.mocked(ol.searchOpenLibrary).mockResolvedValue([{ ...olSearchBook(), ...wrong }]);
+  vi.mocked(ol.findOpenLibraryWorks).mockResolvedValue([{ ...olSearchBook(), ...wrong }]);
   vi.mocked(auth.fetchGoogleSearch).mockResolvedValue({ books: [{ ...googleBook, ...wrong }] });
   vi.mocked(apple.findApple).mockResolvedValue({ ...appleBook, ...wrong });
   const picked = pick({ source: 'bne', series: null, seriesIndex: null });
@@ -266,7 +274,7 @@ test('scan ignores conflicting books from OL, BNE and Apple', async () => {
 });
 
 test('completion keeps populated fields when enrichment fails', async () => {
-  vi.mocked(ol.searchOpenLibrary).mockRejectedValue(new Error('offline'));
+  vi.mocked(ol.findOpenLibraryWorks).mockRejectedValue(new Error('offline'));
   vi.mocked(auth.fetchGoogleSearch).mockRejectedValue(new Error('offline'));
   vi.mocked(apple.findApple).mockRejectedValue(new Error('offline'));
   const picked = pick({ source: 'google', pages: 42, description: 'Keep', series: 'Keep', seriesIndex: 2 });
@@ -275,9 +283,9 @@ test('completion keeps populated fields when enrichment fails', async () => {
 
 test('a late completion cannot contaminate another pick', async () => {
   let resolve!: (value: ReturnType<typeof olSearchBook>[]) => void;
-  vi.mocked(ol.searchOpenLibrary).mockReturnValueOnce(new Promise(r => { resolve = r; }));
+  vi.mocked(ol.findOpenLibraryWorks).mockReturnValueOnce(new Promise(r => { resolve = r; }));
   const first = sources.completeBook(pick());
-  await vi.waitFor(() => expect(ol.searchOpenLibrary).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(ol.findOpenLibraryWorks).toHaveBeenCalledTimes(1));
   const second = await sources.completeBook(pick({ title: 'Different book', author: 'Different writer' }));
   resolve([olSearchBook()]); await first;
   expect(second).toMatchObject({ title: 'Different book', pages: null, key: null });
@@ -285,7 +293,7 @@ test('a late completion cannot contaminate another pick', async () => {
 
 test('completion never rejects, even when all sources hang', async () => {
   vi.useFakeTimers(); const never = new Promise<never>(() => {});
-  vi.mocked(ol.searchOpenLibrary).mockReturnValue(never); vi.mocked(auth.fetchGoogleSearch).mockReturnValue(never);
+  vi.mocked(ol.findOpenLibraryWorks).mockReturnValue(never); vi.mocked(auth.fetchGoogleSearch).mockReturnValue(never);
   vi.mocked(apple.findApple).mockReturnValue(never);
   const picked = pick({ source: 'bne' }); const pending = sources.completeBook(picked);
   await vi.advanceTimersByTimeAsync(10000);
