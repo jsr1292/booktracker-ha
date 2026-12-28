@@ -27,6 +27,3 @@ button.st-bars__month { cursor: pointer; }
 .st-finished { margin-top: 24px; }
 .st-finished__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .st-finished__head button { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--text2); font: inherit; font-size: 14px; text-align: right; cursor: pointer; }
-
-/* The add/edit form opens below full-screen pages (z-index 200 under 210). While it is up, step aside. */
-body:has(.book-form-overlay) .push-screen:has(.st-push) { visibility: hidden; }
