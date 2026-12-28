@@ -12,7 +12,7 @@ these screens), Vitest + Testing Library + jsdom. No new dependencies.
 **Spec:** `docs/superpowers/specs/2026-12-28-quiet-shelf-design.md` (read it first).
 **Mockups (HTML and CSS source to copy sizes from; `Nu` is N px at 390 px wide):**
 `$MOCKS/booktracker-directions-2.html` (figure A) and `$MOCKS/booktracker-quiet-shelf-2.html`, where
-`MOCKS="/Users/jsr/Library/Application Support/orca/chat-scratch/34b64a56a29d64f94c9ff9001866830e"`.
+`$MOCKS` is a local folder outside this repository.
 
 ## Global constraints
 
