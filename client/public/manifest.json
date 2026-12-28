@@ -6,8 +6,8 @@
   "id": "book-tracker",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#07090f",
-  "theme_color": "#07090f",
+  "background_color": "#0b0b0d",
+  "theme_color": "#0b0b0d",
   "orientation": "portrait",
   "icons": [
     {

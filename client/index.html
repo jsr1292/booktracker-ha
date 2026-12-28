@@ -11,75 +11,105 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Book Tracker">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#07090f">
-    <meta name="msapplication-TileColor" content="#07090f">
+    <!-- The page background in each theme (the app updates theme-color when the theme changes). -->
+    <meta name="theme-color" content="#0b0b0d">
+    <meta name="msapplication-TileColor" content="#0b0b0d">
 
     <!-- Apple Touch Icons — multiple sizes -->
     <link rel="apple-touch-icon-precomposed" href="/icons/icon-192.png">
     <link rel="apple-touch-icon-precomposed" sizes="192x192" href="/icons/icon-192.png">
     <link rel="apple-touch-icon-precomposed" sizes="512x512" href="/icons/icon-512.png">
 
-    <!-- iPhone 14/13/12 Pro Max (2778x1284) -->
-    <link rel="apple-touch-startup-image"
-          href="/splashes/splash-2778x1284.png"
-          media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
-    <!-- iPhone 14/13/12 Pro (2556x1179) -->
-    <link rel="apple-touch-startup-image"
-          href="/splashes/splash-2556x1179.png"
-          media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
-    <!-- iPhone 11 Pro Max / XS Max (2688x1242) -->
-    <link rel="apple-touch-startup-image"
-          href="/splashes/splash-2688x1242.png"
-          media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)">
-    <!-- iPhone 11 / XR (1792x828) -->
-    <link rel="apple-touch-startup-image"
-          href="/splashes/splash-1792x828.png"
-          media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)">
-    <!-- iPhone X / XS / 11 Pro (2436x1125) -->
-    <link rel="apple-touch-startup-image"
-          href="/splashes/splash-2436x1125.png"
-          media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)">
-    <!-- iPhone 6/7/8 Plus (2208x1242) -->
-    <link rel="apple-touch-startup-image"
-          href="/splashes/splash-2208x1242.png"
-          media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)">
-    <!-- iPhone 6/7/8 (1334x750) -->
-    <link rel="apple-touch-startup-image"
-          href="/splashes/splash-1334x750.png"
-          media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)">
-    <!-- iPhone SE (750x1334) -->
-    <link rel="apple-touch-startup-image"
-          href="/splashes/splash-750x1334.png"
-          media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)">
+    <!-- Launch images, made by scripts/generate-splashes.mjs: one per iPhone size and appearance. -->
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- iPhone 12 / 13 / 14 (390x844 @3x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1170x2532-dark.png"
+          media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1170x2532-light.png"
+          media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone 14 Pro / 15 / 16 (393x852 @3x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1179x2556-dark.png"
+          media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1179x2556-light.png"
+          media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone 16 Pro (402x874 @3x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1206x2622-dark.png"
+          media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1206x2622-light.png"
+          media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone 12 Pro Max / 13 Pro Max / 14 Plus (428x926 @3x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1284x2778-dark.png"
+          media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1284x2778-light.png"
+          media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone 14 Pro Max / 15 Plus / 15 Pro Max / 16 Plus (430x932 @3x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1290x2796-dark.png"
+          media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1290x2796-light.png"
+          media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone 16 Pro Max (440x956 @3x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1320x2868-dark.png"
+          media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1320x2868-light.png"
+          media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone X / XS / 11 Pro / 12 mini / 13 mini (375x812 @3x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1125x2436-dark.png"
+          media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1125x2436-light.png"
+          media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone XS Max / 11 Pro Max (414x896 @3x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1242x2688-dark.png"
+          media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-1242x2688-light.png"
+          media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone XR / 11 (414x896 @2x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-828x1792-dark.png"
+          media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-828x1792-light.png"
+          media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+    <!-- iPhone 6 / 7 / 8 / SE 2nd and 3rd generation (375x667 @2x) -->
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-750x1334-dark.png"
+          media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
+    <link rel="apple-touch-startup-image"
+          href="/splashes/splash-750x1334-light.png"
+          media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)">
 
     <!-- Favicon -->
     <link rel="icon" href="/icons/icon-192.png">
 
-    <!-- CSS Launch Screen — prevents white flash while app loads -->
+    <!-- Launch screen: a plain background in the app's colour, so nothing flashes while the app loads. -->
     <style>
-      html { background: #07090f; }
-      body { margin: 0; padding: 0; }
-      #root:empty {
-        display: flex; align-items: center; justify-content: center;
-        height: 100vh; background: #07090f;
-      }
-      #root:empty::after {
-        content: '📖';
-        font-size: 64px;
-        animation: pulse 1.4s ease-in-out infinite;
-      }
-      @keyframes pulse {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.5; transform: scale(0.95); }
-      }
+      html { background: #0b0b0d; }
       @media (prefers-color-scheme: light) {
-        html { background: #f4f1ea; }
-        #root:empty { background: #f4f1ea; }
+        html { background: #ffffff; }
       }
     </style>
   </head>

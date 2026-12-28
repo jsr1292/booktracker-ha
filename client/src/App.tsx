@@ -236,7 +236,7 @@ export default function App() {
     }
     localStorage.setItem(THEME_KEY, theme);
     // The status bar takes this colour; match the header in either theme.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f8f6f1' : '#0d1120');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#0b0b0d');
   }, [theme]);
 
   const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark');
