@@ -5,7 +5,7 @@ import type { SyncStatus } from './lib/sync';
 import { localDateISO } from './lib/utils';
 
 const mocks = vi.hoisted(() => ({
-  getBooks: vi.fn(), getStats: vi.fn(), updateBook: vi.fn(),
+  getBooks: vi.fn(), getStats: vi.fn(), updateBook: vi.fn(), lookupISBN: vi.fn(),
   dashboard: {} as {
     books: Book[];
     onSaveProgress: (b: Book, page: number | null) => Promise<void>;
@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   syncListener: (_status: SyncStatus) => {},
 }));
 vi.mock('./lib/db', () => ({ ...mocks, createBook: vi.fn(), deleteBook: vi.fn(), exportBooks: vi.fn(), importBooks: vi.fn() }));
+vi.mock('./api/bookLookup', async original => ({ ...await original<object>(), lookupISBN: mocks.lookupISBN }));
 vi.mock('./lib/sync', () => ({
   fullSync: vi.fn().mockResolvedValue(undefined), startAutoSync: vi.fn(), stopAutoSync: vi.fn(), onBookChange: vi.fn(),
   getSyncStatus: () => ({ state: 'idle', lastSyncedAt: null, errorMessage: null }),
@@ -26,8 +27,8 @@ vi.mock('./components/Dashboard', () => ({ default: (props: typeof mocks.dashboa
   mocks.dashboard = props;
   return <button onClick={() => props.onBookClick(props.books[0])}>Open book</button>;
 } }));
-vi.mock('./components/BarcodeScanner', () => ({ default: ({ onClose }: { onClose: () => void }) => <button onClick={onClose}>Cancel scan</button> }));
-vi.mock('./lib/openLibrary', () => ({ resolveAuthorKey: async () => null }));
+vi.mock('./components/BarcodeScanner', () => ({ default: ({ onClose, onDetected }: { onClose: () => void; onDetected: (isbn: string) => void }) => <><button onClick={onClose}>Cancel scan</button><button onClick={() => onDetected('9780141439587')}>Detect</button></> }));
+vi.mock('./lib/openLibrary', () => ({ resolveAuthorKey: async () => null, fetchWorkDetails: async () => ({}) }));
 import App from './App';
 
 let books: Book[];
@@ -108,10 +109,27 @@ test('the dock + opens Add book, and cancelling a scan reopens the form', async 
   fireEvent.click(add);
   expect(await screen.findByPlaceholderText('Start typing a book title...')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Add Book' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Author *'), { target: { value: 'Jane Austen' } });
   fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
   expect(screen.queryByPlaceholderText('Start typing a book title...')).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel scan' }));
   expect(await screen.findByPlaceholderText('Start typing a book title...')).toBeTruthy();
+  expect(screen.getByDisplayValue('Jane Austen')).toBeTruthy();
+});
+
+test.each([
+  ['a book the scan finds', { title: 'Emma', author: 'Jane Austen', pages: 474, key: '/works/OL1W' }, 'Emma'],
+  ['a barcode that is not found', null, 'Typed title'],
+])('typed details survive %s', async (_name, result, title) => {
+  mocks.lookupISBN.mockResolvedValue(result);
+  await openApp();
+  fireEvent.click(screen.getByTitle('Add book'));
+  fireEvent.change(await screen.findByPlaceholderText('Start typing a book title...'), { target: { value: 'Typed title' } });
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'planned' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Detect' }));
+  expect(await screen.findByDisplayValue(title)).toBeTruthy();
+  expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('planned');
 });
 
 test('a book removed by sync closes its full page', async () => {

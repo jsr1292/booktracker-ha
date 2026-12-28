@@ -107,7 +107,9 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${apiBase()}${path}`, { ...options, headers });
+  let res: Response;
+  try { res = await fetch(`${apiBase()}${path}`, { ...options, headers }); }
+  catch { throw new Error("Can't reach the server. Check your connection and try again."); } // browsers only say "Load failed"
 
   // Auto-logout on 401 (token expired or invalid)
   if (res.status === 401 && token) {

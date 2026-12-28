@@ -1,7 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Book } from '../types';
-import YearInReview, { computeYearReview, yearsWithReads } from './YearInReview';
+import YearInReview from './YearInReview';
+import { computeYearReview, yearsWithReads } from '../lib/yearReview';
 
 vi.mock('./AnimatedCounter', () => ({ default: ({ value }: { value: number }) => <span>{value}</span> }));
 
@@ -93,4 +94,11 @@ test.each(['Escape', 'Back'])('moves focus into review and returns to the Stats 
   else fireEvent.click(back);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.activeElement).toBe(card);
+});
+
+test('Back closes the review', () => {
+  const close = vi.fn();
+  render(<YearInReview books={[]} onClose={close} />);
+  act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: { overlay: 0 } })); });
+  expect(close).toHaveBeenCalledOnce();
 });

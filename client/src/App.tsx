@@ -21,10 +21,10 @@ import PullToRefresh from './components/PullToRefresh';
 import AchievementConfetti from './components/AchievementConfetti';
 import BottomSheet from './components/BottomSheet';
 import BookPage from './components/BookPage';
+import type { BookFormDraft } from './components/BookForm';
 import { SkeletonHero, SkeletonStats, SkeletonList } from './components/SkeletonCard';
 import { lookupISBN } from './api/bookLookup';
 import { getReadingGoal, setReadingGoal } from './lib/settings';
-import { localDateISO } from './lib/utils';
 
 // Lazy-load heavy components to reduce initial bundle size
 const Recommendations = lazy(() => import('./components/Recommendations'));
@@ -148,7 +148,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | undefined>();
-  const [initialFormData, setInitialFormData] = useState<any>(undefined);
+  const [initialFormData, setInitialFormData] = useState<BookFormDraft | undefined>(undefined);
   const [initialFormSource, setInitialFormSource] = useState<'scan' | 'recommendation' | null>(null);
   const [formNotice, setFormNotice] = useState<string | null>(null);
   const [showScanner, setShowScanner] = useState(false);
@@ -428,8 +428,7 @@ export default function App() {
 
   const handleRecommendationAdd = (data: Partial<Book>) => {
     setEditingBook(undefined);
-    setDetailBookId(null);
-    setInitialFormData(data as any);
+    setInitialFormData({ ...data, author: data.author ?? '' });
     setInitialFormSource('recommendation');
     setFormNotice(null);
     setShowForm(true);
@@ -459,33 +458,35 @@ export default function App() {
     try {
       const result = await lookupISBN(isbn);
       if (result) {
-        const bookData = {
+        const found: BookFormDraft = {
           title: result.title,
           author: result.author,
-          date_finished: localDateISO(),
           pages: result.pages,
           genre: result.genre,
           cover_url: result.coverUrl,
           description: result.description,
           language: result.language,
-          rating: null,
           isbn: result.isbn,
           openlibrary_key: result.key,
           series: result.series ?? null,
           series_index: result.seriesIndex ?? null,
         };
-        setInitialFormData(bookData);
+        // What was typed before scanning stays, unless the scan knows better.
+        setInitialFormData(draft => {
+          const merged: BookFormDraft = { ...draft, ...Object.fromEntries(Object.entries(found).filter(([, value]) => value)) };
+          if (draft?.seriesEdited) { merged.series = draft.series; merged.series_index = draft.series_index; }
+          if (draft?.genreEdited && draft.genre) merged.genre = draft.genre;
+          return merged;
+        });
         setInitialFormSource('scan');
         setFormNotice(null);
         setShowForm(true);
       } else {
-        setInitialFormData(undefined);
         setInitialFormSource(null);
         setFormNotice(`ISBN ${isbn} wasn't found. Enter the details below.`);
         setShowForm(true);
       }
     } catch {
-      setInitialFormData(undefined);
       setInitialFormSource(null);
       setFormNotice("Book lookup failed. Enter the details below.");
       setShowForm(true);
@@ -604,16 +605,14 @@ export default function App() {
               </div>
               <div className="book-form-body">
                 {initialFormSource === 'scan' && !formNotice && !editingBook && (
-                  <div className="auto-fill-hint">
-                    ✓ Auto-filled from ISBN scan
-                  </div>
+                  <p className="auto-fill-hint">Filled in from the barcode</p>
                 )}
                 <BookForm
                   book={editingBook}
                   initialData={!editingBook ? initialFormData : undefined}
                   notice={formNotice}
                   tagSuggestions={[...new Set(books.flatMap(b => b.tags ?? []))].sort()}
-                  onScan={editingBook ? undefined : () => { setShowForm(false); setShowScanner(true); }}
+                  onScan={editingBook ? undefined : draft => { setInitialFormData(draft); setInitialFormSource(null); setFormNotice(null); setShowForm(false); setShowScanner(true); }}
                   onSave={editingBook ? handleUpdateBook : handleCreateBook}
                   onCancel={closeForm}
                 />

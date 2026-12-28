@@ -7,7 +7,7 @@ import PushScreen from './PushScreen';
 import ReadRow from './ReadRow';
 import ScreenHeader, { HeaderButton } from './ScreenHeader';
 import StatDetail, { readingPaces, type StatKey } from './StatDetail';
-import { computeYearReview, yearsWithReads } from './YearInReview';
+import { computeYearReview, yearsWithReads } from '../lib/yearReview';
 import './Stats.css';
 
 const Charts = lazy(() => import('./Charts'));

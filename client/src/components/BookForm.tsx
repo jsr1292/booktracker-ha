@@ -179,7 +179,7 @@ export default function BookForm({ book, initialData, onSave, notice, tagSuggest
     if (pages && (isNaN(Number(pages)) || Number(pages) <= 0)) e.pages = 'Invalid';
     if (currentPage && (!Number.isSafeInteger(Number(currentPage)) || Number(currentPage) <= 0)) e.currentPage = 'Invalid';
     if (rating !== '' && (Number(rating) < 1 || Number(rating) > 5)) e.rating = '1-5';
-    if (dateStarted && dateFinished && new Date(dateStarted + 'T00:00:00') > new Date(dateFinished + 'T00:00:00')) {
+    if (status === 'finished' && dateStarted && dateFinished && new Date(dateStarted + 'T00:00:00') > new Date(dateFinished + 'T00:00:00')) {
       e.dateStarted = 'Must be before finish date';
     }
     return e;
