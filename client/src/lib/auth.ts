@@ -11,15 +11,15 @@ const USERNAME_KEY = 'booktracker_username';
 
 // ── Token helpers ─────────────────────────────────────────────────────────
 
-export function storeToken(token: string): void {
+function storeToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
-export function getToken(): string | null {
+function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
-export function clearToken(): void {
+function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USERNAME_KEY);
 }
@@ -52,7 +52,7 @@ export function getUsername(): string | null {
   return payload?.username ?? null;
 }
 
-export function storeUsername(username: string): void {
+function storeUsername(username: string): void {
   localStorage.setItem(USERNAME_KEY, username);
 }
 

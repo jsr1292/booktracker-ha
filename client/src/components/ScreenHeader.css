@@ -9,7 +9,7 @@
 .header-button { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: var(--fill-1); color: var(--text); cursor: pointer; }
 .sync-status { position: relative; }
 .sync-status__button { color: var(--red); }
-.sync-status__details { position: absolute; top: calc(100% + 6px); right: 0; width: max-content; min-width: 180px; max-width: 260px; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg2); box-shadow: var(--glass-shadow); font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
+.sync-status__details { position: absolute; top: calc(100% + 6px); right: 0; width: max-content; min-width: 180px; max-width: 260px; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg2); box-shadow: var(--shadow-float); font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
 .sync-status__details strong { color: var(--text); }
 .sync-status__error { color: var(--red); }
 .header-button__dot { position: absolute; right: 6px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--text); }

@@ -1,24 +1,10 @@
 import { useState } from 'react';
 import type { Achievement, Stats } from '../types';
 import Icon from './Icon';
+import { awardIcon } from '../lib/awardIcons';
 import './Achievements.css';
 
 interface Props { stats: Stats; }
-
-const ICONS: Record<string, string> = {
-  first_steps: '👶', bookworm: '🐛', speed_reader: '⚡', quarter_century: '🏛️',
-  half_century: '🎖️', century_club: '💯', double_century: '👑',
-  page_turner: '📄', marathon_reader: '🏃', page_10k: '📚',
-  page_25k: '🏔️', page_50k: '🗻',
-  streak_starter: '🔥', consistent_reader: '📅', half_year_streak: '💥', year_round: '💎',
-  rating_enthusiast: '⭐', rating_pro: '🎭', rating_master: '🌟', five_star_only: '🎯',
-  genre_explorer: '🗺️', genre_master: '🧭', genre_king: '🌈',
-  author_explorer: '👤', author_collector: '👥',
-  tome_reader: '📏', war_and_peace: '🏋️', planned_reader: '📋', collector: '📚', library: '🏛️',
-  speed_demon: '⚡', slow_burn: '🐢', marathon_month: '🏃',
-  completionist: '💎', genre_specialist: '🎯',
-  short_and_sweet: '🍬', heavy_hitter: '💪', epic_saga: '🏔️',
-};
 
 // Category names carry an emoji from the data; only award icons are shown.
 const plain = (category: string) => category.replace(/^[^\p{L}\p{N}]+/u, '');
@@ -27,7 +13,7 @@ const share = (a: Achievement) => (a.target > 0 ? Math.min(a.progress / a.target
 function Award({ award }: { award: Achievement }) {
   return (
     <li className={`st-award${award.unlocked ? '' : ' is-locked'}`}>
-      <span className="st-award__icon" aria-hidden="true">{ICONS[award.id] ?? '🏅'}</span>
+      <span className="st-award__icon" aria-hidden="true">{awardIcon(award.id)}</span>
       <div className="st-award__text">
         <span className="st-award__name">{award.name}</span>
         <span className="st-award__meta">{award.description}</span>

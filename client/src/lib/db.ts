@@ -836,10 +836,6 @@ export async function importBooks(file: File): Promise<{ imported: number; skipp
   return { imported, skipped, failed };
 }
 
-export async function getBookCount(): Promise<number> {
-  return db.books.count();
-}
-
 // ── Aliases to match original api.ts interface ───────────────────────────
 export { addBook as createBook, computeStats as getStats };
 

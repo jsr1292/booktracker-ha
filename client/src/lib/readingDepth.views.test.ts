@@ -4,7 +4,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { Book } from '../types';
 import ReadingTimeline from '../components/ReadingTimeline';
 import Dashboard from '../components/Dashboard';
-vi.mock('../components/AnimatedCounter', () => ({ default: ({ value }: { value: number }) => String(value) }));
 afterEach(cleanup);
 const year = new Date().getFullYear();
 const book: Book = { id: 1, title: 'Three reads', status: 'finished', created_at: '', updated_at: '',

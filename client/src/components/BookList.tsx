@@ -14,7 +14,7 @@ type StatusFilter = 'all' | Book['status'];
 type SortKey = 'recent' | 'oldest' | 'title' | 'author' | 'rating' | 'pages';
 type View = 'covers' | 'list';
 
-export interface BookListProps {
+interface BookListProps {
   books: Book[];
   onDelete: (id: number) => void;
   onOpenDetail: (book: Book) => void;

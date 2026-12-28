@@ -11,7 +11,6 @@
 .book-cover__author { font-size: clamp(11px, 9cqi, 15px); line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; }
 /* Too small for readable text: colour only. */
 @container (max-width: 79px) { .book-cover__title, .book-cover__author { display: none; } }
-.yir-cover--highlight { width: 36px; flex-shrink: 0; }
 .yir-cover--rated { width: 40px; flex-shrink: 0; }
 
 .yir-cover--mosaic { width: 56px; flex-shrink: 0; }

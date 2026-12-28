@@ -16,7 +16,7 @@ const LANGUAGES = [
   'Catalan', 'Basque', 'Galician', 'Other',
 ];
 
-export interface BookFormData {
+interface BookFormData {
   title: string;
   author: string;
   date_finished: string | null;

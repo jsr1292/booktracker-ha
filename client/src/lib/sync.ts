@@ -9,15 +9,14 @@ import {
   isLoggedIn,
   fetchServerBooks,
   createServerBook,
-  deleteServerBook,
   type ServerBook,
 } from './auth';
 import type { Book } from '../types';
-import { setServerId, removeServerId, getServerIdMap } from './serverIdMap';
+import { setServerId, getServerIdMap } from './serverIdMap';
 
 // ── Sync state ─────────────────────────────────────────────────────────────
 
-export type SyncState = 'idle' | 'syncing' | 'error' | 'offline';
+type SyncState = 'idle' | 'syncing' | 'error' | 'offline';
 
 export interface SyncStatus {
   state: SyncState;
@@ -134,7 +133,7 @@ export async function syncToServer(): Promise<void> {
 // ── Sync from server ───────────────────────────────────────────────────────
 
 /** Pull server books to local IndexedDB. */
-export async function syncFromServer(): Promise<void> {
+async function syncFromServer(): Promise<void> {
   if (!isLoggedIn()) return;
 
   let serverBooks: ServerBook[];
@@ -220,21 +219,6 @@ async function runFullSync(): Promise<void> {
     const msg = err instanceof Error ? err.message : 'Sync failed';
     _notify({ state: 'error', errorMessage: msg });
     // Don't throw — app should keep working offline
-  }
-}
-
-// ── Delete sync ─────────────────────────────────────────────────────────────
-
-/** Called when a book is deleted locally — delete from server too. */
-export async function syncDeleteToServer(localId: number): Promise<void> {
-  if (!isLoggedIn()) return;
-  const serverId = getServerIdMap()[localId];
-  if (!serverId) return;
-  try {
-    await deleteServerBook(serverId);
-    removeServerId(localId);
-  } catch {
-    // Best effort — server may already be gone
   }
 }
 

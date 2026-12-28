@@ -14,7 +14,7 @@ export function getServerIdMap(): Record<number, number> {
   }
 }
 
-export function setServerIdMap(map: Record<number, number>): void {
+function setServerIdMap(map: Record<number, number>): void {
   localStorage.setItem(SERVER_ID_MAP_KEY, JSON.stringify(map));
 }
 

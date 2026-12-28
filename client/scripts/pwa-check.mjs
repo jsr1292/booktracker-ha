@@ -134,7 +134,8 @@ async function run() {
   await page.route('https://covers.openlibrary.org/**', route => {
     coverHits++;
     return route.fulfill({ status: 200, contentType: 'image/png',
-      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') });
+      // Cover treats a 1x1 image as "no cover", so the stub has to be bigger.
+      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVR4nGPoAAMGFAoAZH0JkWm8RasAAAAASUVORK5CYII=', 'base64') });
   });
 
   stage = 'first load and service worker activation';
