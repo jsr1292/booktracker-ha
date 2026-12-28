@@ -65,6 +65,11 @@ function Sheet({ open, onClose, title, children, onExited }: Props & { onExited:
     node.addEventListener('touchend', finish); node.addEventListener('touchcancel', cancel);
     return () => { node.removeEventListener('touchstart', begin); node.removeEventListener('touchmove', update); node.removeEventListener('touchend', finish); node.removeEventListener('touchcancel', cancel); };
   }, []);
+  // Text-only content still has to scroll from the keyboard.
+  useEffect(() => {
+    const node = content.current;
+    if (node && !node.querySelector('button, input, select, textarea, a[href]')) node.tabIndex = 0;
+  }, [children]);
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     const handle = !!target.closest('.bottom-sheet__handle');
