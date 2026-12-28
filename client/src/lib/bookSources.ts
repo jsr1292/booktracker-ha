@@ -1,7 +1,7 @@
 import type { BookResult, BookSource } from '../api/bookLookup';
 import { findApple, searchApple, type AppleBook } from './appleBooks';
 import { lookupBne, type BneBook } from './bne';
-import { isUnrequestedSupplement, normalizeTitle, sameBook, sharesAuthor } from './bookMatch';
+import { isUnrequestedSupplement, matchesFor, normalizeTitle, sameBook, sharesAuthor } from './bookMatch';
 import { getSourceConfig, lookupGoogleIsbn, searchGoogle, withSourceTimeout } from './googleBooks';
 import * as ol from './openLibrary';
 
@@ -141,7 +141,7 @@ export async function completeBook(picked: BookResult): Promise<BookResult> {
     const [openLibrary, google, apple] = await Promise.all([
       ask(async () => {
         // Open Library often splits one book over several records, each with its own gaps.
-        const hits = (await ol.findOpenLibraryWorks(picked.title, picked.author)).filter(book => sameBook(picked, book));
+        const hits = matchesFor(picked, await ol.findOpenLibraryWorks(picked.title, picked.author));
         if (!hits.length) return null;
         const hit = { ...hits[0], pages: hits.find(book => book.pages)?.pages ?? null,
           coverUrl: hits.find(book => book.coverUrl)?.coverUrl ?? null };
@@ -149,7 +149,7 @@ export async function completeBook(picked: BookResult): Promise<BookResult> {
         return { ...fromOl(hit), description: details?.description ?? hit.description, genre: details?.genre ?? hit.genre,
           series: details?.series ?? null, seriesIndex: details?.seriesIndex ?? null };
       }, OPEN_LIBRARY_MS),
-      config.google ? ask(async () => (await searchGoogle(query)).find(book => sameBook(picked, book)) ?? null)
+      config.google ? ask(async () => matchesFor(picked, await searchGoogle(query))[0] ?? null)
         : Promise.resolve({ answered: false, value: null } as const),
       picked.source !== 'apple' ? ask(async () => {
         const book = await findApple(picked.title, picked.author, config.country);

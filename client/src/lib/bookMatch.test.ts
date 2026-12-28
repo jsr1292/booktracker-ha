@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { normalizeTitle, sameBook } from './bookMatch';
+import { matchesFor, normalizeTitle, sameBook } from './bookMatch';
 
 test('normalizes accents, case, punctuation and subtitle or series tails', () => {
   expect(normalizeTitle(' ¡REÍNA roja! (Antonia Scott 1) ')).toBe('reina roja');
@@ -28,3 +28,24 @@ test.each(['summary', 'pack', 'graphic novel', 'resumen', 'novela gráfica', 'gu
       { title: `Reina roja: ${suffix}`, author: 'Juan Gómez' })).toBe(false);
   },
 );
+
+const zahn = (title: string) => ({ title, author: 'Timothy Zahn' });
+
+test('two different subtitles are two books, but one missing subtitle is not a difference', () => {
+  expect(sameBook(zahn('Star Wars: Thrawn'), zahn('Star Wars: Heir to the Empire'))).toBe(false);
+  expect(sameBook(zahn('Star Wars: Thrawn'), zahn('STAR WARS : Thrawn (Canon)'))).toBe(true);
+  const harari = { title: 'Sapiens', author: 'Yuval Noah Harari' };
+  expect(sameBook(harari, { ...harari, title: 'Sapiens: A Brief History of Humankind' })).toBe(true);
+});
+
+test('a shared surname is not enough when both first names are known', () => {
+  expect(sameBook({ title: 'Dune', author: 'Frank Herbert' }, { title: 'Dune: House Atreides', author: 'Brian Herbert & Kevin J. Anderson' })).toBe(false);
+  expect(sameBook({ title: 'Good Omens', author: 'Neil Gaiman & Terry Pratchett' }, { title: 'Good Omens', author: 'Terry Pratchett' })).toBe(true);
+});
+
+test('the exact title wins over one with a subtitle, and several subtitles alone match nothing', () => {
+  const books = ['Star Wars: Thrawn', 'Star Wars', 'Star Wars: Heir to the Empire'].map(zahn);
+  expect(matchesFor(zahn('Star Wars'), books)).toEqual([books[1]]);
+  expect(matchesFor(zahn('Star Wars'), [books[0], books[2]])).toEqual([]);
+  expect(matchesFor(zahn('Star Wars'), [books[0]])).toEqual([books[0]]);
+});

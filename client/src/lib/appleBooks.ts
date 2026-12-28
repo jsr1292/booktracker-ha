@@ -1,4 +1,4 @@
-import { isUnrequestedSupplement, sameBook } from './bookMatch';
+import { isUnrequestedSupplement, matchesFor } from './bookMatch';
 
 export interface AppleBook {
   title: string;
@@ -96,5 +96,5 @@ export async function searchApple(query: string, country: string, limit = 8): Pr
 }
 
 export async function findApple(title: string, author: string, country: string): Promise<AppleBook | null> {
-  return (await searchApple(`${title} ${author}`, country)).find(book => sameBook({ title, author }, book)) ?? null;
+  return matchesFor({ title, author }, await searchApple(`${title} ${author}`, country))[0] ?? null;
 }

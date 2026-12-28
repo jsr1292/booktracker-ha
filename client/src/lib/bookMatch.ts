@@ -3,6 +3,11 @@ function words(s: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 }
 
+function fullTitle(s: string): string {
+  return words(s.replace(/\s*\([^)]*\)\s*$/, ''));
+}
+
+/** The title without its subtitle or series label. */
 export function normalizeTitle(s: string): string {
   return words(s.replace(/\s*\([^)]*\)\s*$/, '').replace(/:.*$/, ''));
 }
@@ -19,19 +24,30 @@ export function isUnrequestedSupplement(title: string, query: string): boolean {
   return SUPPLEMENTS.some(pattern => pattern.test(words(title)) && !pattern.test(words(query)));
 }
 
-/** Any order of names matches, but a shared first name alone doesn't: two Juans aren't one writer. */
+/** Two names in common, in any order, or the only one there is: two Juans or two Herberts aren't one writer. */
 export function sharesAuthor(a: string, b: string): boolean {
   const [first, second] = [a, b].map(name => words(name).split(' ').filter(word => /^\p{L}{3,}$/u.test(word)));
-  const shared = first.filter(word => second.includes(word));
-  return shared.some(word => word !== first[0] || word !== second[0])
-    || (shared.length > 0 && Math.min(first.length, second.length) === 1);
+  const shared = new Set(first.filter(word => second.includes(word)));
+  return shared.size > 1 || (shared.size === 1 && Math.min(first.length, second.length) === 1);
 }
 
 export function sameBook(a: { title: string; author: string }, b: { title: string; author: string }): boolean {
   const title = normalizeTitle(a.title);
   if (!title || title !== normalizeTitle(b.title)
     || isUnrequestedSupplement(a.title, b.title) || isUnrequestedSupplement(b.title, a.title)) return false;
+  // A source may leave the subtitle out, but two different ones are two books of a series ("Star Wars: ...").
+  const [first, second] = [fullTitle(a.title), fullTitle(b.title)];
+  if (first !== second && first !== title && second !== title) return false;
   return sharesAuthor(a.author, b.author);
+}
+
+/** The books that are `wanted`: those with its exact title, or else the one title that only differs by a subtitle. */
+export function matchesFor<T extends { title: string; author: string }>(wanted: { title: string; author: string }, books: T[]): T[] {
+  const same = books.filter(book => sameBook(wanted, book));
+  const exact = same.filter(book => fullTitle(book.title) === fullTitle(wanted.title));
+  if (exact.length) return exact;
+  // Several subtitles are a series, and nothing says which of its books this is.
+  return new Set(same.map(book => fullTitle(book.title))).size > 1 ? [] : same;
 }
 
 /** Compare the two printed ISBN forms; an ISBN-10 always maps to a 978 prefix. */

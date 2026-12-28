@@ -306,3 +306,18 @@ test('existing public lookup and search names delegate to the new sources', asyn
   expect((await api.searchBooks('Reina roja'))[0].source).toBe('apple');
   expect(await api.searchBooks('ab')).toEqual([]);
 });
+
+test('completion takes nothing from another book of the same series', async () => {
+  const other = { title: 'Star Wars: Heir to the Empire', author: 'Timothy Zahn' };
+  vi.mocked(ol.findOpenLibraryWorks).mockResolvedValue([{ ...olSearchBook(), ...other }]);
+  vi.mocked(auth.fetchGoogleSearch).mockResolvedValue({ books: [{ ...googleBook, ...other }] });
+  const picked = pick({ title: 'Star Wars: Thrawn', author: 'Timothy Zahn', series: null, seriesIndex: null });
+  expect(await sources.completeBook(picked)).toEqual(picked);
+});
+
+test('completion prefers the source record with the exact title', async () => {
+  const thrawn = { title: 'Star Wars: Thrawn', author: 'Timothy Zahn' };
+  vi.mocked(ol.findOpenLibraryWorks).mockResolvedValue([]);
+  vi.mocked(auth.fetchGoogleSearch).mockResolvedValue({ books: [{ ...googleBook, ...thrawn, title: 'Star Wars', pages: 9 }, { ...googleBook, ...thrawn, pages: 448 }] });
+  expect((await sources.completeBook(pick(thrawn))).pages).toBe(448);
+});
