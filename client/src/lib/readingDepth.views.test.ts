@@ -24,5 +24,5 @@ test('Home annual goal includes history when a book is being re-read', () => {
   render(createElement(Dashboard, { books: [{ ...book, status: 'reading', date_finished: null }], readingGoal: 12,
     onSaveGoal: vi.fn(), onAddBook: vi.fn(), onBookClick: vi.fn(), onSaveProgress: vi.fn(), onFinishBook: vi.fn(),
     onOpenLibrary: vi.fn(), onOpenStats: vi.fn(), onOpenAccount: vi.fn() }));
-  expect(screen.getByRole('button', { name: '2/12' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '2 of 12 books' })).toBeTruthy();
 });
