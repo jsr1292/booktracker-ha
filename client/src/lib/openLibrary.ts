@@ -197,7 +197,7 @@ export function getCoverUrl(coverId: number | null, size: 'S' | 'M' | 'L' = 'M')
  * codes (a bibliographic and a terminology form, e.g. ger/deu) and both appear
  * in the wild, so both are mapped.
  */
-const MARC_LANG: Record<string, string> = {
+export const MARC_LANG: Record<string, string> = {
   eng: 'English', spa: 'Spanish', fre: 'French', fra: 'French',
   ger: 'German', deu: 'German', ita: 'Italian', por: 'Portuguese',
   dut: 'Dutch', nld: 'Dutch', swe: 'Swedish', nor: 'Norwegian',
