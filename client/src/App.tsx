@@ -30,6 +30,7 @@ import { lookupISBN } from './api/bookLookup';
 import { getReadingGoal, setReadingGoal } from './lib/settings';
 import { awardIcon } from './lib/awardIcons';
 import useReadingLog from './lib/useReadingLog';
+import { pageHeight } from './lib/pageHeight';
 
 // Lazy-load heavy components to reduce initial bundle size
 const Recommendations = lazy(() => import('./components/Recommendations'));
@@ -356,7 +357,12 @@ export default function App() {
       const dvh = window.visualViewport
         ? window.visualViewport.height
         : window.innerHeight;
-      root.style.setProperty('--doc-height', `${dvh}px`);
+      const height = pageHeight({
+        visible: dvh, width: window.innerWidth, screenWidth: window.screen.width, screenHeight: window.screen.height,
+        // iOS's own flag: display-mode would also match apps installed on Android or a computer.
+        installed: (navigator as Navigator & { standalone?: boolean }).standalone === true,
+      });
+      root.style.setProperty('--doc-height', `${height}px`);
       // Force layout recalc — fixes iOS Safari jumpy fixed elements
       root.style.setProperty('--kb-open', window.visualViewport && window.visualViewport.height < window.innerHeight * 0.75 ? '1' : '0');
     };
