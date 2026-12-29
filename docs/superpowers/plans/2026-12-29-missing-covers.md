@@ -102,6 +102,7 @@ Tests (fake timers where time matters): covers that load are untouched; the Open
   - stopped: "Stopped. Found 2 covers." with "Start again" and "Done".
   - offline when started: "You're offline. Connect and try again."
   - The bar is a `role="progressbar"` with values; only the heading line is a live region, so a screen reader isn't told every step. Rows at least 44px high, long titles wrap, plain tokens from `index.css`, works in both themes.
+- Editing a book while a run finds its cover: `handleUpdateBook` leaves `cover_url` out when the form's cover is the one the book had when the form opened, so saving the form doesn't put the old one back.
 - `useMissingCovers` holds the run in `App`, so closing the sheet doesn't stop it. Each saved book goes on screen through `applyBook`. At the end with covers found: `onBookChange()` and refresh the books. If the sheet is closed when it ends, a toast "Found 9 covers" / "No new covers found" with the action "Show". Signing out or an expired sign-in aborts it and clears the state.
 - New books: after `createBook` in `handleCreateBook` and `handleRecommendationQuickAdd`, run `findMissingCovers([created])` in the background with `applyBook`; the form closes at once as today, and errors are silent. Also abort these on sign-out.
 - README: say in the features that covers missing or broken are looked up in Open Library, Apple Books and Google Books, for new books and from the account screen.
