@@ -117,6 +117,7 @@ test('lookup CSP permits Apple artwork and direct Apple and BNE requests', async
     const csp = response.headers.get('content-security-policy') ?? '';
     assert.match(csp, /img-src[^;]*https:\/\/\*\.mzstatic\.com/);
     assert.match(csp, /connect-src[^;]*https:\/\/itunes\.apple\.com/);
+    assert.match(csp, /connect-src[^;]*https:\/\/covers\.openlibrary\.org/);
     assert.match(csp, /connect-src[^;]*https:\/\/catalogo\.bne\.es/);
   } finally { await local.stop(); }
 });
@@ -154,7 +155,7 @@ for (const path of ['/', '/index.html', '/sw.js']) {
     const images = csp.split(';').find(directive => directive.trim().startsWith('img-src')) ?? '';
     for (const host of path === '/sw.js'
       ? ['https://fonts.googleapis.com', 'https://fonts.gstatic.com']
-      : ['https://openlibrary.org', 'https://itunes.apple.com', 'https://catalogo.bne.es']) assert.ok(connect.includes(host), csp);
+      : ['https://openlibrary.org', 'https://covers.openlibrary.org', 'https://itunes.apple.com', 'https://catalogo.bne.es']) assert.ok(connect.includes(host), csp);
     if (path !== '/sw.js') assert.ok(images.includes('https://*.mzstatic.com'), csp);
   });
 }

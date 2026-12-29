@@ -6,7 +6,6 @@ import { db, saveCover } from './db';
 export interface CoverProgress { phase: 'checking' | 'searching'; done: number; total: number; found: number }
 export interface CoverReport { found: Book[]; none: Book[]; unanswered: Book[]; stopped: boolean }
 
-const KNOWN_OPEN_LIBRARY_COVER = 'https://covers.openlibrary.org/b/id/8739161-M.jpg?default=false';
 let lastAppleAt: number | null = null;
 let appleQueue: Promise<void> = Promise.resolve();
 
@@ -31,11 +30,6 @@ function untilAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-function isOpenLibrary(url: string): boolean {
-  try { return new URL(url).hostname === 'covers.openlibrary.org'; }
-  catch { return false; }
-}
-
 function beforeApple(signal?: AbortSignal): Promise<void> {
   const turn = appleQueue.catch(() => {}).then(async () => {
     if (signal?.aborted) throw new Error('Stopped');
@@ -55,8 +49,6 @@ export async function findMissingCovers(books: Book[], options: {
   const covered = eligible.filter(book => !!book.cover_url);
   const missing = eligible.filter(book => !book.cover_url);
   let checked = 0;
-  let openLibraryLoaded = false;
-  const brokenOpenLibrary: Book[] = [];
   options.onProgress?.({ phase: 'checking', done: 0, total: covered.length, found: 0 });
   for (let i = 0; i < covered.length; i += 6) {
     const batch = covered.slice(i, i + 6);
@@ -66,17 +58,10 @@ export async function findMissingCovers(books: Book[], options: {
       const book = batch[j];
       const result = results[j];
       if (result === 'unknown') report.unanswered.push(book);
-      else if (result === 'broken') {
-        if (isOpenLibrary(book.cover_url!)) brokenOpenLibrary.push(book);
-        else missing.push(book);
-      } else if (isOpenLibrary(book.cover_url!)) openLibraryLoaded = true;
+      else if (result === 'broken') missing.push(book);
       checked++;
       options.onProgress?.({ phase: 'checking', done: checked, total: covered.length, found: 0 });
     }
-  }
-  if (brokenOpenLibrary.length) {
-    const hostWorks = openLibraryLoaded || await untilAbort(checkImage(KNOWN_OPEN_LIBRARY_COVER), options.signal).catch(() => null) === 'ok';
-    (hostWorks ? missing : report.unanswered).push(...brokenOpenLibrary);
   }
   const total = missing.length;
   options.onProgress?.({ phase: 'searching', done: 0, total, found: 0 });
@@ -91,7 +76,7 @@ export async function findMissingCovers(books: Book[], options: {
         const answer = again === 'ok' ? null : again === 'unknown' ? 'unanswered' : await untilAbort(findCover(current, { check: checkImage, beforeApple: () => beforeApple(options.signal) }), options.signal);
         if (options.signal?.aborted) { report.stopped = true; break; }
         if (answer && typeof answer === 'object') {
-          const saved = await saveCover(current.id!, answer.url, current.cover_url ?? null);
+          const saved = await untilAbort(saveCover(current.id!, answer.url, current.cover_url ?? null), options.signal);
           if (saved) { report.found.push(saved); options.onSaved?.(saved); }
         } else if (answer) report[answer].push(current);
       } catch { if (!options.signal?.aborted) report.unanswered.push(current); }

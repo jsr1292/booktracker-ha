@@ -878,7 +878,7 @@ function serveWithNonce(distPath: string): void {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://*.archive.org https://books.google.com https://books.google.com/books https://images-na.ssl-images-amazon.com https://*.mzstatic.com",
       "font-src 'self' https://fonts.gstatic.com",
-      "connect-src 'self' https://openlibrary.org https://itunes.apple.com https://catalogo.bne.es",
+      "connect-src 'self' https://openlibrary.org https://covers.openlibrary.org https://itunes.apple.com https://catalogo.bne.es",
       "frame-ancestors 'none'",
     ].join('; ');
     res.setHeader('Content-Security-Policy', CSP);

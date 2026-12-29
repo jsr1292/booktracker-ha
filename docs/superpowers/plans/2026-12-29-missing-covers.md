@@ -20,6 +20,7 @@
 - Tests never touch the network. Write the failing test first. Match the code style around you; comments only where the reason isn't obvious. Don't touch `.audits/`. No AI attribution in anything. Don't push.
 
 ## Facts measured on 2026-12-29
+- After the review: 2 of 184 real Google covers were exactly 128x170, but none is 57x80 at zoom=5 as well, so the placeholder is told by both sizes. And `covers.openlibrary.org` answers 404 for a cover it doesn't have and 302 for one it has, with CORS allowed, so `checkImage` asks it directly instead of testing one known cover.
 - Google answers 200 with a grey "image not available" picture when it has no cover: 128x170 at zoom=1, 57x80 at zoom=5. A real one was 128x198.
 - `https://covers.openlibrary.org/b/id/8739161-M.jpg?default=false` is a real cover (180x275); a missing id answers 404, and so does id -1.
 - `PATCH /api/books/:id` always bumps `updated_at` (Home uses it to pick the book in progress) and gives a finished book without a date today's date.

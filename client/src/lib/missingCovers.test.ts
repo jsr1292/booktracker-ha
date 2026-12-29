@@ -10,7 +10,6 @@ import { findMissingCovers } from './missingCovers';
 
 const book = (id: number, cover_url: string | null = null): Book => ({ id, title: `Book ${id}`, author: 'Writer', status: 'planned', cover_url,
   created_at: '2026-01-01', updated_at: '2026-01-01' });
-const ol = 'https://covers.openlibrary.org/b/id/1-M.jpg';
 
 beforeEach(() => {
   mocks.rows.clear(); vi.resetAllMocks();
@@ -35,17 +34,6 @@ test('keeps loaded covers and searches only missing or broken ones', async () =>
   expect(saved).toEqual(report.found);
   expect(mocks.findCover).toHaveBeenCalledTimes(2);
   expect(mocks.saveCover).toHaveBeenCalledWith(3, 'https://example.com/new.jpg', 'https://example.com/broken.jpg');
-});
-
-test('Open Library outage leaves its broken covers untouched; a working host allows searching', async () => {
-  const books = [book(1, ol), book(2, 'https://covers.openlibrary.org/b/id/2-M.jpg')];
-  books.forEach(b => mocks.rows.set(b.id!, b));
-  mocks.checkImage.mockResolvedValueOnce('broken').mockResolvedValueOnce('broken').mockResolvedValueOnce('unknown');
-  expect((await findMissingCovers(books)).unanswered.map(b => b.id)).toEqual([1, 2]);
-  expect(mocks.checkImage).toHaveBeenCalledWith('https://covers.openlibrary.org/b/id/8739161-M.jpg?default=false');
-  expect(mocks.findCover).not.toHaveBeenCalled();
-  mocks.checkImage.mockReset().mockResolvedValueOnce('broken').mockResolvedValueOnce('ok').mockResolvedValueOnce('broken');
-  expect((await findMissingCovers(books)).none.map(b => b.id)).toEqual([1]);
 });
 
 test('unknown checks and changed or deleted books are never searched or saved', async () => {
@@ -146,6 +134,17 @@ test('abort while covers are still loading ends the run at once', async () => {
   mocks.checkImage.mockReturnValue(new Promise(() => {}));
   const controller = new AbortController();
   const run = findMissingCovers([slow], { signal: controller.signal });
+  controller.abort();
+  expect((await run).stopped).toBe(true);
+});
+
+test('abort during a slow save ends the run at once', async () => {
+  const only = book(1); mocks.rows.set(1, only);
+  mocks.findCover.mockResolvedValue({ url: 'https://example.com/new.jpg' });
+  mocks.saveCover.mockReturnValue(new Promise(() => {}));
+  const controller = new AbortController();
+  const run = findMissingCovers([only], { signal: controller.signal });
+  await vi.waitFor(() => expect(mocks.saveCover).toHaveBeenCalled());
   controller.abort();
   expect((await run).stopped).toBe(true);
 });

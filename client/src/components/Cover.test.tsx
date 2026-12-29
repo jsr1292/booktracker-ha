@@ -1,6 +1,8 @@
-import { afterEach, expect, test } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Cover, { coverAt } from './Cover';
+import { checkImage } from '../lib/coverImage';
+vi.mock('../lib/coverImage', async original => ({ ...await original<object>(), checkImage: vi.fn() }));
 afterEach(cleanup);
 const book = { title: 'Piranesi', author: 'Susanna Clarke', cover_url: 'https://covers.openlibrary.org/b/id/12-M.jpg' };
 test('missing covers show title and author; shelf slots hide text', () => {
@@ -15,6 +17,16 @@ test.each(['error', 'placeholder'])('%s falls back', mode => {
   if (mode === 'error') fireEvent.error(img);
   else { Object.defineProperty(img, 'naturalWidth', { value: 1 }); fireEvent.load(img); }
   expect(container.querySelector('img')).toBeNull(); expect(screen.getByText(book.title)).toBeTruthy();
+});
+test.each([['broken', 0], ['ok', 1], ['unknown', 1]] as const)('a Google image the size of its "no image" picture that turns out %s', async (result, shown) => {
+  vi.mocked(checkImage).mockResolvedValue(result);
+  const url = 'https://books.google.com/books/content?id=1&zoom=1';
+  const { container } = render(<Cover book={{ ...book, cover_url: url }} />);
+  const img = container.querySelector('img')!;
+  Object.defineProperty(img, 'naturalWidth', { value: 128 }); Object.defineProperty(img, 'naturalHeight', { value: 170 });
+  await act(async () => { fireEvent.load(img); });
+  expect(checkImage).toHaveBeenCalledWith(url);
+  expect(container.querySelectorAll('img')).toHaveLength(shown);
 });
 test('a changed URL retries the image and defaults to decorative alt', () => {
   const { container, rerender } = render(<Cover book={book} />); fireEvent.error(container.querySelector('img')!);
