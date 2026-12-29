@@ -13,7 +13,7 @@
 
 ## Calls made here (the owner can change them)
 - Updates to one book less than 30 minutes apart are one reading session. Dragging the slider about, or Undo, leaves no trace.
-- The first page ever set on a book that was already under way is a starting point, not pages read that day. On the day the book was started it does count, from page 0.
+- The first page saved counts from the beginning when the book was started in the last 14 days. On a book that has been under way longer it is only a starting point, not pages read that day.
 - Going back to an earlier page takes pages off the days they were wrongly counted on, latest first. No day is ever negative.
 - Marking a book finished counts the pages left, when the finish date is today or yesterday.
 - A streak is days in a row with pages read, ending today or yesterday.
@@ -67,7 +67,7 @@ export function dayStreak(days: Map<string, number>, today: string): number
 export function longestStreak(days: Map<string, number>): number
 export function finishEstimate(book: Book, entries: LogEntry[], today: string): { perDay: number; date: string } | null
 ```
-- `finishEstimate`: needs `status` reading, `pages`, and a `current_page` below it. With entries of this book in the last 14 days (today included): span = days from the first of them to today inclusive, or 14 when there are older entries too; from a span of 3 days on, pace = pages read in the window / span. With entries, but none in the window: null (it has stalled). Otherwise, with a `date_started` at least 2 days before today: pace = `current_page` / days since then, inclusive. Below 1 page a day or more than 365 days away: null. `date` = today + ceil(pages left / pace); `perDay` rounded.
+- `finishEstimate`: needs `status` reading, `pages`, and a `current_page` below it. Entries before `date_started` belong to an earlier read and are ignored. With entries, but none in the last 14 days (today included): null (it has stalled). With entries in that window: span = 14 days when there are older ones, else from `date_started` when that is in the window, else from the first entry; from a span of 3 days on, pace = pages read in the window / span. While the log is too young for that, or empty, and the book was started at least 2 days ago: pace = `current_page` / days since then, inclusive. Below 1 page a day or more than 365 days away: null. `date` = today + ceil(pages left / pace); `perDay` rounded.
 - Day arithmetic must survive the clock change (use local calendar dates, not 86 400 000 ms steps on local midnights).
 - `useReadingLog(books: Book[], enabled: boolean): LogEntry[]`: fetches when enabled and signed in, and again only when a book's page, status or the set of books changes, not on every background sync. Keeps the last answer when a fetch fails; empties on sign-out; ignores a late answer.
 

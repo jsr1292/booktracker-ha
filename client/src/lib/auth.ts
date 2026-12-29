@@ -6,6 +6,7 @@
 import type { Book } from '../types';
 import { normalizeBook } from './bookFields';
 import type { GoogleBook, LookupConfig } from './googleBooks';
+import type { LogEntry } from './readingLog';
 
 const TOKEN_KEY = 'booktracker_token';
 const USERNAME_KEY = 'booktracker_username';
@@ -201,6 +202,10 @@ export async function fetchServerBook(id: number): Promise<ServerBook> {
 
 export async function fetchServerStats(): Promise<Record<string, unknown>> {
   return apiFetch<Record<string, unknown>>('/api/stats');
+}
+
+export function fetchReadingLog(): Promise<LogEntry[]> {
+  return apiFetch<LogEntry[]>('/api/reading-log');
 }
 
 export async function fetchReadingGoal(): Promise<{ reading_goal: number }> {
