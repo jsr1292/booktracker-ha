@@ -359,7 +359,8 @@ export default function App() {
         : window.innerHeight;
       const height = pageHeight({
         visible: dvh, width: window.innerWidth, screenWidth: window.screen.width, screenHeight: window.screen.height,
-        installed: window.matchMedia('(display-mode: standalone)').matches,
+        // Only iOS has navigator.standalone, and only iOS opens the app too short.
+        installed: (navigator as Navigator & { standalone?: boolean }).standalone === true,
       });
       root.style.setProperty('--doc-height', `${height}px`);
       // Force layout recalc — fixes iOS Safari jumpy fixed elements

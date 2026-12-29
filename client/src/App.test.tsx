@@ -509,8 +509,17 @@ test('sign-out aborts silent searches and ignores their late saved books', async
   expect(screen.queryByText('Found 1 cover')).toBeNull();
 });
 
-test('launched one status bar short, the installed app asks for the whole screen, so the menu is not left too high', async () => {
-  vi.stubGlobal('screen', { width: window.innerWidth, height: window.innerHeight + 47 });
-  await openApp();
-  expect(document.documentElement.style.getPropertyValue('--doc-height')).toBe(`${window.innerHeight + 47}px`);
+test.each([
+  ['an app on the iPhone Home Screen asks for the whole screen, so the menu is not left too high', true, 47],
+  ['an app installed on Android or a computer keeps the height of its window', undefined, 0],
+])('launched one status bar short, %s', async (_, standalone, added) => {
+  // Only iOS has navigator.standalone; display-mode: standalone matches everywhere (see matchMedia above).
+  Object.defineProperty(navigator, 'standalone', { value: standalone, configurable: true });
+  try {
+    vi.stubGlobal('screen', { width: window.innerWidth, height: window.innerHeight + 47 });
+    await openApp();
+    expect(document.documentElement.style.getPropertyValue('--doc-height')).toBe(`${window.innerHeight + added}px`);
+  } finally {
+    Reflect.deleteProperty(navigator, 'standalone');
+  }
 });

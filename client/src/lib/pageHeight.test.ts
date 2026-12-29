@@ -26,9 +26,12 @@ describe('pageHeight', () => {
     expect(pageHeight({ ...iPhone12Pro, installed: false, visible: 780 })).toBe(780);
   });
 
-  test('landscape and iPad windows keep their height', () => {
-    // iOS gives the upright screen size in both orientations.
-    expect(pageHeight({ ...iPhone12Pro, width: 844, visible: 390 })).toBe(390);
+  test('only a gap the size of a status bar counts', () => {
+    expect(pageHeight({ ...iPhone12Pro, visible: 764 })).toBe(844);
+    expect(pageHeight({ ...iPhone12Pro, visible: 763 })).toBe(763);
+  });
+
+  test('an iPad window narrower than the screen keeps its height', () => {
     expect(pageHeight({ screenWidth: 1024, screenHeight: 1366, width: 700, installed: true, visible: 1300 })).toBe(1300);
   });
 });
