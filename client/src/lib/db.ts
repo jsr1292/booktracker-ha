@@ -376,6 +376,20 @@ export async function updateBook(
   return (await db.books.get(id))!;
 }
 
+/** Saves only the cover, so nothing else saved meanwhile is undone. Null when the book is gone or no longer has the `previous` one. */
+export async function saveCover(id: number, coverUrl: string, previous: string | null): Promise<Book | null> {
+  const existing = await db.books.get(id);
+  if (!existing || (existing.cover_url ?? null) !== previous) return null;
+  let saved: string | null | undefined = coverUrl;
+  if (isLoggedIn()) {
+    const { updateServerBook } = await import('./auth');
+    saved = (await updateServerBook(id, { cover_url: coverUrl })).cover_url;
+    _writes++;
+  }
+  await db.books.update(id, { cover_url: saved });
+  return await db.books.get(id) ?? null;
+}
+
 export async function startReread(id: number): Promise<Book> {
   const book = await getBook(id);
   if (!book || book.status !== 'finished') throw new Error('Only finished books can be read again');

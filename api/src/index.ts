@@ -705,6 +705,13 @@ app.patch('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
     const existing = db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow | undefined;
     if (!existing) { res.status(404).json({ error: 'Book not found' }); return; }
 
+    if (Object.keys(req.body).length === 1 && Object.hasOwn(req.body, 'cover_url')) {
+      db.prepare('UPDATE books SET cover_url=? WHERE id=? AND user_id=?')
+        .run(safeCoverUrl(req.body.cover_url), id, req.userId);
+      res.json(toBook(db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow));
+      return;
+    }
+
     const {
       title, author, status, rating, pages, genre, language,
       cover_url, description, date_started, date_finished, planned_date, notes,
