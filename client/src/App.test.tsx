@@ -513,7 +513,7 @@ test.each([
   ['an app on the iPhone Home Screen asks for the whole screen, so the menu is not left too high', true, 47],
   ['an app installed on Android or a computer keeps the height of its window', undefined, 0],
 ])('launched one status bar short, %s', async (_, standalone, added) => {
-  // Only iOS has navigator.standalone; display-mode: standalone matches everywhere (see matchMedia above).
+  // navigator.standalone is iOS's own flag; display-mode: standalone matches everywhere (see matchMedia above).
   Object.defineProperty(navigator, 'standalone', { value: standalone, configurable: true });
   try {
     vi.stubGlobal('screen', { width: window.innerWidth, height: window.innerHeight + 47 });

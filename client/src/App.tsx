@@ -359,7 +359,7 @@ export default function App() {
         : window.innerHeight;
       const height = pageHeight({
         visible: dvh, width: window.innerWidth, screenWidth: window.screen.width, screenHeight: window.screen.height,
-        // Only iOS has navigator.standalone, and only iOS opens the app too short.
+        // iOS's own flag: display-mode would also match apps installed on Android or a computer.
         installed: (navigator as Navigator & { standalone?: boolean }).standalone === true,
       });
       root.style.setProperty('--doc-height', `${height}px`);
