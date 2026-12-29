@@ -58,6 +58,63 @@ test('DATA_DIR isolates the database', () => {
   assert.ok(existsSync(join(server.dataDir, 'database.sqlite')));
 });
 
+test('reading log records PATCH and PUT, stays private, and is removed with its book', async () => {
+  const local = await startServer();
+  const connection = new Database(join(local.dataDir, 'database.sqlite'));
+  try {
+    await local.createUser('log-owner');
+    await local.createUser('log-other');
+    const ownerLogin = await local.request('/api/auth/login', { username: 'log-owner', password: 'test-password' });
+    const owner = { Authorization: `Bearer ${(await ownerLogin.json()).token}` };
+    const otherLogin = await local.request('/api/auth/login', { username: 'log-other', password: 'test-password' });
+    const other = { Authorization: `Bearer ${(await otherLogin.json()).token}` };
+    assert.equal((await local.request('/api/reading-log')).status, 401);
+    const created = await (await local.request('/api/books', {
+      title: 'Log book', status: 'reading', pages: 100, current_page: 10,
+    }, owner)).json();
+    const edit = (method: 'PATCH' | 'PUT' | 'DELETE', body?: object, headers = owner) =>
+      fetch(`${local.url}/api/books/${created.id}`, { method,
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body) });
+    assert.equal((await edit('PATCH', { current_page: 30 })).status, 200);
+    const first = await (await local.request('/api/reading-log', undefined, owner)).json();
+    assert.equal(first.length, 1);
+    assert.deepEqual({ book_id: first[0].book_id, from_page: first[0].from_page, to_page: first[0].to_page },
+      { book_id: created.id, from_page: 10, to_page: 30 });
+    assert.match(first[0].at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.000Z$/);
+    assert.deepEqual(await (await local.request('/api/reading-log', undefined, other)).json(), []);
+    await edit('PATCH', { notes: 'A note' });
+    await edit('PATCH', { cover_url: 'https://example.com/cover.jpg' });
+    assert.equal((await (await local.request('/api/reading-log', undefined, owner)).json()).length, 1);
+    const put = await edit('PUT', { title: 'Log book', author: 'Writer', status: 'reading', pages: 100, current_page: 45 });
+    assert.equal(put.status, 200);
+    assert.equal((connection.prepare('SELECT to_page FROM reading_log WHERE book_id=? ORDER BY id DESC LIMIT 1').get(created.id) as { to_page: number }).to_page, 45);
+    assert.equal((await edit('DELETE', undefined, other)).status, 404);
+    assert.equal((connection.prepare('SELECT COUNT(*) AS n FROM reading_log WHERE book_id=?').get(created.id) as { n: number }).n, 1);
+    assert.equal((await edit('DELETE')).status, 200);
+    assert.deepEqual(await (await local.request('/api/reading-log', undefined, owner)).json(), []);
+  } finally { connection.close(); await local.stop(); }
+});
+
+test('a log write failure does not refuse a saved page', async () => {
+  const local = await startServer();
+  const connection = new Database(join(local.dataDir, 'database.sqlite'));
+  try {
+    await local.createUser('log-failure');
+    const login = await local.request('/api/auth/login', { username: 'log-failure', password: 'test-password' });
+    const headers = { Authorization: `Bearer ${(await login.json()).token}` };
+    const created = await (await local.request('/api/books', {
+      title: 'Page survives', status: 'reading', pages: 100, current_page: 10,
+    }, headers)).json();
+    connection.exec('DROP TABLE reading_log');
+    const response = await fetch(`${local.url}/api/books/${created.id}`, { method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ current_page: 30 }) });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).current_page, 30);
+    assert.equal((connection.prepare('SELECT current_page FROM books WHERE id=?').get(created.id) as { current_page: number }).current_page, 30);
+  } finally { connection.close(); await local.stop(); }
+});
+
 test('Google lookup routes authenticate, hide the key, and report upstream failures safely', async () => {
   const key = 'private-test-google-key';
   const upstreamRequests: { url: string; key: string | undefined }[] = [];
@@ -248,6 +305,7 @@ test('legacy database rows survive the additive schema migration', async () => {
       assert.equal((check.prepare('SELECT title FROM books WHERE id=1').get() as { title: string }).title, 'Old book');
       assert.deepEqual(check.prepare('SELECT tags, past_reads FROM books WHERE id=1').get(), { tags: '[]', past_reads: '[]' });
       assert.equal((check.prepare('SELECT reading_goal FROM users WHERE id=1').get() as { reading_goal: number }).reading_goal, 12);
+      assert.ok((check.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='reading_log'").get()));
       for (const column of ['current_page', 'isbn', 'openlibrary_key', 'format', 'series', 'series_index', 'tags', 'past_reads']) {
         assert.ok((check.pragma('table_info(books)') as { name: string }[]).some(info => info.name === column));
       }

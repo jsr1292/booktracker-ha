@@ -5,11 +5,14 @@ import Cover from './Cover';
 import GoalShelf from './GoalShelf';
 import ModalPortal from './ModalPortal';
 import PageProgress from './PageProgress';
+import FinishEstimate from './FinishEstimate';
+import type { LogEntry } from '../lib/readingLog';
 import ScreenHeader, { HeaderButton } from './ScreenHeader';
 import './Dashboard.css';
 
 interface Props {
   books: Book[];
+  log: LogEntry[];
   readingGoal: number;
   onSaveGoal: (goal: number) => Promise<void>;
   onAddBook: () => void;
@@ -77,7 +80,7 @@ function GoalDialog({ goal, onSave, onClose }: { goal: number; onSave: (goal: nu
   </div></ModalPortal>;
 }
 
-export default function Dashboard({ books, readingGoal, onSaveGoal, onAddBook, onBookClick, onSaveProgress, onFinishBook,
+export default function Dashboard({ books, log, readingGoal, onSaveGoal, onAddBook, onBookClick, onSaveProgress, onFinishBook,
   onOpenLibrary, onOpenStats, onOpenAccount }: Props) {
   const [showGoal, setShowGoal] = useState(false);
   const year = new Date().getFullYear();
@@ -106,7 +109,9 @@ export default function Dashboard({ books, readingGoal, onSaveGoal, onAddBook, o
             <h2><button type="button" className="hm-hero__title" onClick={() => onBookClick(hero)}>{hero.title}</button></h2>
             {hero.author && <p className="hm-hero__author">{hero.author}</p>}
           </div>
-          <PageProgress book={hero} onSave={page => onSaveProgress(hero, page)} onFinish={() => onFinishBook(hero)} />
+          <PageProgress book={hero} onSave={page => onSaveProgress(hero, page)} onFinish={() => onFinishBook(hero)}>
+            <FinishEstimate book={hero} log={log} className="hm-hero__estimate" />
+          </PageProgress>
         </div>
       ) : books.length === 0 ? (
         <div className="hm-empty">

@@ -26,7 +26,7 @@ vi.mock('./lib/sync', () => ({
   getSyncStatus: () => ({ state: 'idle', lastSyncedAt: null, errorMessage: null }),
   subscribeSyncStatus: (listener: (status: SyncStatus) => void) => { mocks.syncListeners.add(listener); return () => mocks.syncListeners.delete(listener); },
 }));
-vi.mock('./lib/auth', () => ({ isLoggedIn: () => mocks.loggedIn, getUsername: () => 'Juan', logout: vi.fn(), setOnAuthExpired: (callback: () => void) => { mocks.authExpired = callback; }, changePassword: vi.fn() }));
+vi.mock('./lib/auth', () => ({ isLoggedIn: () => mocks.loggedIn, getUsername: () => 'Juan', logout: vi.fn(), setOnAuthExpired: (callback: () => void) => { mocks.authExpired = callback; }, changePassword: vi.fn(), fetchReadingLog: async () => [] }));
 vi.mock('./lib/missingCovers', () => ({ findMissingCovers: mocks.coverRun }));
 vi.mock('./lib/settings', () => ({ getReadingGoal: async () => 12, setReadingGoal: vi.fn() }));
 vi.mock('./components/Dashboard', () => ({ default: (props: typeof mocks.dashboard) => {

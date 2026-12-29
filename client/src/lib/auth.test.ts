@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { fetchServerBooks, fetchServerBook, createServerBook, updateServerBook } from './auth';
+import { fetchServerBooks, fetchServerBook, createServerBook, updateServerBook, fetchReadingLog } from './auth';
 
 afterEach(() => vi.unstubAllGlobals());
 beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null }));
@@ -57,4 +57,12 @@ test('all book response boundaries normalize old and corrupt fields', async () =
     await updateServerBook(1, {}), ...(await fetchServerBooks())]) {
     expect(result).toMatchObject({ id: 1, format: null, series: null, series_index: null, tags: [], past_reads: [] });
   }
+});
+
+test('fetchReadingLog uses the signed-in endpoint and returns its rows', async () => {
+  const rows = [{ book_id: 1, from_page: null, to_page: 20, at: '2026-12-29T12:00:00Z' }];
+  const fetch = vi.fn(async (_url: string) => ({ ok: true, status: 200, json: async () => rows }));
+  vi.stubGlobal('fetch', fetch);
+  await expect(fetchReadingLog()).resolves.toEqual(rows);
+  expect(fetch.mock.calls[0][0]).toBe('/api/reading-log');
 });

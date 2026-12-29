@@ -26,6 +26,7 @@ Track your reading, scan barcodes, unlock achievements, and visualize your readi
 
 ### 📊 Statistics Dashboard
 - Books finished, total pages, reading streaks
+- Reading days, pages this week, and an estimated finish date from saved progress
 - Average pace (pages/day), average rating
 - Genre distribution charts
 - Reading goal progress tracking

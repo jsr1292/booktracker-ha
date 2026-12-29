@@ -8,12 +8,15 @@ import BottomSheet from './BottomSheet';
 import Cover from './Cover';
 import Icon from './Icon';
 import PageProgress from './PageProgress';
+import FinishEstimate from './FinishEstimate';
+import type { LogEntry } from '../lib/readingLog';
 import { PushScreenActions } from './PushScreen';
 import { HeaderButton } from './ScreenHeader';
 import './BookPage.css';
 
 interface Props {
   book: Book;
+  log: LogEntry[];
   onEdit: () => void;
   onDelete: () => void;
   openLibraryKey?: string;
@@ -46,7 +49,7 @@ function Stars({ rating, label }: { rating: number; label: string }) {
   return <span className="bp-stars" role="img" aria-label={label}>{'★'.repeat(rating)}</span>;
 }
 
-function Page({ book, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgress, onMarkFinished, onStartReading, onReread, onOpenSeries, onOpenTag }: Props) {
+function Page({ book, log, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgress, onMarkFinished, onStartReading, onReread, onOpenSeries, onOpenTag }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -149,7 +152,9 @@ function Page({ book, onEdit, onDelete, openLibraryKey, onAddBook, onSaveProgres
     {!!book.rating && <p className="bp-rating"><Stars rating={book.rating} label={`Your rating: ${book.rating} out of 5`} /></p>}
 
     <div className="bp-actions">
-      {book.status === 'reading' && <PageProgress book={book} onSave={onSaveProgress} onFinish={onMarkFinished} finishAnytime />}
+      {book.status === 'reading' && <PageProgress book={book} onSave={onSaveProgress} onFinish={onMarkFinished} finishAnytime>
+        <FinishEstimate book={book} log={log} className="bp-estimate" />
+      </PageProgress>}
       {book.status === 'planned' && action('Start reading', 'btn-primary', () => void run(onStartReading, 'Could not start this book'))}
       {book.status === 'abandoned' && action('Pick it up again', 'btn-primary', () => void run(onStartReading, 'Could not start this book'))}
       {book.status === 'finished' && book.id != null && action('Read again', 'btn-quiet', readAgain)}

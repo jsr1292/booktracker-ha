@@ -15,7 +15,7 @@ const book = (current_page: number | null, pages: number | null = 100): Book => 
   id: 1, title: 'Progress', author: 'Writer', status: 'reading', pages, current_page,
   created_at: '', updated_at: '',
 });
-const props = { onEdit: vi.fn(), onDelete: vi.fn(), onSaveProgress: vi.fn(), onMarkFinished: vi.fn(), onStartReading: vi.fn() };
+const props = { log: [], onEdit: vi.fn(), onDelete: vi.fn(), onSaveProgress: vi.fn(), onMarkFinished: vi.fn(), onStartReading: vi.fn() };
 
 test('links an Apple cover under the image with a quiet, safe external link', () => {
   const { rerender } = render(<BookPage book={finished({ cover_url: 'https://is1-ssl.mzstatic.com/image/thumb/book/100x100bb.jpg#apple=es/123' })} {...props} />);
@@ -61,6 +61,24 @@ test('only one Mark as finished while the slider moves to the end and back', asy
 test('unknown progress shows no invented estimate', () => {
   render(<BookPage book={book(null)} {...props} />);
   expect(screen.getByRole('button', { name: 'Page – of 100, edit' })).toBeTruthy();
+});
+
+test('the book page shows the estimate below progress and follows only the saved page', () => {
+  vi.stubEnv('TZ', 'Europe/Madrid');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+  try {
+    const reading = { ...book(100, 105), date_started: '2026-12-19' };
+    const { rerender } = render(<BookPage book={reading} {...props} log={[]} />);
+    expect(screen.getByText('About 9 pages a day · finish tomorrow')).toBeTruthy();
+    const estimate = screen.getByText('About 9 pages a day · finish tomorrow');
+    expect(screen.getByRole('slider').compareDocumentPosition(estimate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(estimate.compareDocumentPosition(screen.getByRole('button', { name: 'Mark as finished' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
+    expect(screen.getByText('About 9 pages a day · finish tomorrow')).toBeTruthy();
+    rerender(<BookPage book={{ ...reading, current_page: 105 }} {...props} log={[]} />);
+    expect(screen.queryByText('About 9 pages a day · finish tomorrow')).toBeNull();
+  } finally { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); }
 });
 
 test('without a page count the page can still be typed: no slider, no "of null"', async () => {

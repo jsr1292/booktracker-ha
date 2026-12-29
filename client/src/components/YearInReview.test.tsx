@@ -80,7 +80,7 @@ test.each(['Escape', 'Back'])('moves focus into review and returns to the Stats 
   const { default: Stats } = await import('./Stats');
   function Screen() {
     const [year, setYear] = useState<number | null>(null);
-    return <><Stats stats={null} books={books} readingGoal={12} onAddBook={vi.fn()} onBookClick={vi.fn()} onOpenAccount={vi.fn()} onOpenYearReview={setYear} />
+    return <><Stats stats={null} books={books} log={[]} readingGoal={12} onAddBook={vi.fn()} onBookClick={vi.fn()} onOpenAccount={vi.fn()} onOpenYearReview={setYear} />
       {year !== null && <YearInReview books={books} initialYear={year} onClose={() => setYear(null)} />}</>;
   }
   render(<Screen />);

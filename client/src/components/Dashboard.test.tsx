@@ -4,7 +4,7 @@ import Dashboard from './Dashboard';
 import type { Book } from '../types';
 
 afterEach(cleanup);
-const props = { books: [] as Book[], readingGoal: 12, onSaveGoal: vi.fn(), onAddBook: vi.fn(), onBookClick: vi.fn(), onSaveProgress: vi.fn(), onFinishBook: vi.fn(),
+const props = { books: [] as Book[], log: [], readingGoal: 12, onSaveGoal: vi.fn(), onAddBook: vi.fn(), onBookClick: vi.fn(), onSaveProgress: vi.fn(), onFinishBook: vi.fn(),
   onOpenLibrary: vi.fn(), onOpenStats: vi.fn(), onOpenAccount: vi.fn() };
 const year = new Date().getFullYear();
 const book = (id: number, patch: Partial<Book> = {}): Book => ({ id, title: `Book ${id}`, author: `Author ${id}`, status: 'reading', pages: 300, current_page: 30,
@@ -173,4 +173,18 @@ test('a touch that starts on the slider does not reach pull to refresh', () => {
   expect(pull).not.toHaveBeenCalled();
   fireEvent.touchStart(screen.getByRole('button', { name: 'Book 1' }));
   expect(pull).toHaveBeenCalledTimes(1);
+});
+
+test('Home keeps rendering with an empty log and places the estimate below the slider', () => {
+  vi.stubEnv('TZ', 'Europe/Madrid');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+  try {
+    const { container } = render(<Dashboard {...props} books={[book(1, { pages: 105, current_page: 100, date_started: '2026-12-19' })]} log={[]} />);
+    expect(screen.getByRole('heading', { name: 'Reading' })).toBeTruthy();
+    const slider = screen.getByRole('slider');
+    const estimate = screen.getByText('About 9 pages a day · finish tomorrow');
+    expect(slider.compareDocumentPosition(estimate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('.hm-hero__estimate')).toBe(estimate);
+  } finally { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); }
 });

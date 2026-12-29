@@ -102,3 +102,14 @@ test('a fresh app load never pushes a stale server-mapped book over a re-read', 
   expect(await freshDb.books.get(1)).toMatchObject({ ...current, id: 1 });
   freshDb.close();
 });
+
+test('a server book this device has never seen is stored under its server id, without a sync error', async () => {
+  await db.books.clear();
+  auth.fetchServerBooks.mockResolvedValue([{ ...local, id: 77, title: 'Added elsewhere' }]);
+  await fullSync();
+  expect(getSyncStatus()).toMatchObject({ state: 'idle', errorMessage: null });
+  expect((await db.books.get(77))?.title).toBe('Added elsewhere');
+  await fullSync();
+  expect(await db.books.count()).toBe(1);
+  expect(auth.createServerBook).not.toHaveBeenCalled();
+});
