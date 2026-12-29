@@ -71,6 +71,9 @@ test('the book page shows the estimate below progress and follows only the saved
     const reading = { ...book(100, 105), date_started: '2026-12-19' };
     const { rerender } = render(<BookPage book={reading} {...props} log={[]} />);
     expect(screen.getByText('About 9 pages a day · finish tomorrow')).toBeTruthy();
+    const estimate = screen.getByText('About 9 pages a day · finish tomorrow');
+    expect(screen.getByRole('slider').compareDocumentPosition(estimate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(estimate.compareDocumentPosition(screen.getByRole('button', { name: 'Mark as finished' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
     expect(screen.getByText('About 9 pages a day · finish tomorrow')).toBeTruthy();
     rerender(<BookPage book={{ ...reading, current_page: 105 }} {...props} log={[]} />);

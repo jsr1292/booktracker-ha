@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Book } from '../types';
 import { pageAt } from '../lib/pageScrub';
 import './PageProgress.css';
@@ -9,9 +9,11 @@ interface Props {
   onFinish?: () => Promise<void>;
   /** Offer "Mark as finished" before the last page too, as a quiet button. */
   finishAnytime?: boolean;
+  /** Shown right under the slider. */
+  children?: ReactNode;
 }
 
-function Progress({ book, onSave, onFinish, finishAnytime }: Props) {
+function Progress({ book, onSave, onFinish, finishAnytime, children }: Props) {
   const max = book.pages && book.pages > 0 ? book.pages : null;
   const [page, setPage] = useState(book.current_page ?? null);
   const shown = useRef(page);
@@ -117,6 +119,7 @@ function Progress({ book, onSave, onFinish, finishAnytime }: Props) {
         <span className="page-progress__thumb" style={{ left: `${Math.min(100, Math.max(0, (page ?? 0) / max * 100))}%` }}/>
       </div>
     </div>}
+    {children}
     {error && <p className="page-progress__error" role="alert">{error}</p>}
     {onFinish && (atEnd || finishAnytime) && <button type="button" className={`${atEnd ? 'btn-primary' : 'btn-quiet'} page-progress__finish`} disabled={busy} onClick={async () => {
       if (saving.current) return;

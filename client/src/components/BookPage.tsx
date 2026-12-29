@@ -152,8 +152,9 @@ function Page({ book, log, onEdit, onDelete, openLibraryKey, onAddBook, onSavePr
     {!!book.rating && <p className="bp-rating"><Stars rating={book.rating} label={`Your rating: ${book.rating} out of 5`} /></p>}
 
     <div className="bp-actions">
-      {book.status === 'reading' && <PageProgress book={book} onSave={onSaveProgress} onFinish={onMarkFinished} finishAnytime />}
-      {book.status === 'reading' && <FinishEstimate book={book} log={log} className="bp-estimate" />}
+      {book.status === 'reading' && <PageProgress book={book} onSave={onSaveProgress} onFinish={onMarkFinished} finishAnytime>
+        <FinishEstimate book={book} log={log} className="bp-estimate" />
+      </PageProgress>}
       {book.status === 'planned' && action('Start reading', 'btn-primary', () => void run(onStartReading, 'Could not start this book'))}
       {book.status === 'abandoned' && action('Pick it up again', 'btn-primary', () => void run(onStartReading, 'Could not start this book'))}
       {book.status === 'finished' && book.id != null && action('Read again', 'btn-quiet', readAgain)}

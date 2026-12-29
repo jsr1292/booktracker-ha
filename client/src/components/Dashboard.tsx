@@ -109,8 +109,9 @@ export default function Dashboard({ books, log, readingGoal, onSaveGoal, onAddBo
             <h2><button type="button" className="hm-hero__title" onClick={() => onBookClick(hero)}>{hero.title}</button></h2>
             {hero.author && <p className="hm-hero__author">{hero.author}</p>}
           </div>
-          <PageProgress book={hero} onSave={page => onSaveProgress(hero, page)} onFinish={() => onFinishBook(hero)} />
-          <FinishEstimate book={hero} log={log} className="hm-hero__estimate" />
+          <PageProgress book={hero} onSave={page => onSaveProgress(hero, page)} onFinish={() => onFinishBook(hero)}>
+            <FinishEstimate book={hero} log={log} className="hm-hero__estimate" />
+          </PageProgress>
         </div>
       ) : books.length === 0 ? (
         <div className="hm-empty">
