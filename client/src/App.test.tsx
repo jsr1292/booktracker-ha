@@ -508,3 +508,9 @@ test('sign-out aborts silent searches and ignores their late saved books', async
   expect(mocks.dashboard.books.find(b => b.id === 2)?.cover_url).toBeNull();
   expect(screen.queryByText('Found 1 cover')).toBeNull();
 });
+
+test('launched one status bar short, the installed app asks for the whole screen, so the menu is not left too high', async () => {
+  vi.stubGlobal('screen', { width: window.innerWidth, height: window.innerHeight + 47 });
+  await openApp();
+  expect(document.documentElement.style.getPropertyValue('--doc-height')).toBe(`${window.innerHeight + 47}px`);
+});
