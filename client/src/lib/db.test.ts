@@ -50,6 +50,16 @@ test('saveCover keeps what was saved on the book while the cover was on its way'
   expect(await saveCover(1, 'https://example.com/new.jpg', null)).toMatchObject({ cover_url: 'https://example.com/new.jpg', current_page: 50 });
 });
 
+test('a save that is not about the cover never sends one, so it cannot undo a cover found meanwhile', async () => {
+  auth.loggedIn = true;
+  await db.books.put({ ...book(4), cover_url: 'https://example.com/old.jpg' });
+  auth.updateServerBook.mockImplementation(async (id: number, sent: Partial<Book>) => ({ ...book(4), ...sent, id, cover_url: 'https://example.com/found.jpg' }));
+  expect((await updateBook(1, { current_page: 50 })).cover_url).toBe('https://example.com/found.jpg');
+  expect(JSON.parse(JSON.stringify(auth.updateServerBook.mock.calls[0][1]))).not.toHaveProperty('cover_url');
+  await updateBook(1, { cover_url: null });
+  expect(auth.updateServerBook.mock.calls[1][1]).toMatchObject({ cover_url: null });
+});
+
 test('saveCover skips changed and deleted books and works signed out', async () => {
   await db.books.put({ ...book(4), cover_url: null });
   expect(await saveCover(1, 'https://example.com/new.jpg', 'https://example.com/old.jpg')).toBeNull();

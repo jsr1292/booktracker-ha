@@ -361,7 +361,10 @@ export async function updateBook(
   if (isLoggedIn()) {
     try {
       const { updateServerBook } = await import('./auth');
-      const serverBook = normalizeBook({ ...existing, ...updateData, ...await updateServerBook(id, updateData) });
+      // The cover read here may already be older than one found in the background: send it only when it is the change.
+      const { cover_url, ...rest } = updateData;
+      const sent = data.cover_url === undefined ? rest : { ...rest, cover_url };
+      const serverBook = normalizeBook({ ...existing, ...updateData, ...await updateServerBook(id, sent) });
       _writes++;
       await db.books.put(serverBook);
       return serverBook;
