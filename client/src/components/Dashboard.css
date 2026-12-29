@@ -19,6 +19,7 @@ html.light .hm-hero__cover .book-cover { box-shadow: 0 6px 18px rgba(20,20,40,.2
 .hm-hero--pageless .page-progress__number-row::before { content: 'Page'; color: var(--text2); }
 .hm-hero .page-progress__slider { grid-column: 1 / -1; margin-top: 6px; }
 .hm-hero .page-progress__error, .hm-hero .page-progress__finish { grid-column: 1 / -1; }
+.hm-hero__estimate { grid-column: 1 / -1; color: var(--text2); font-size: 13px; }
 
 .hm-rows { margin-top: 8px; }
 .hm-rows li + li { border-top: 1px solid var(--line); }

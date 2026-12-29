@@ -1,4 +1,6 @@
 import { useState, lazy, Suspense } from 'react';
+import { dayStreak, pagesByDay, type LogEntry } from '../lib/readingLog';
+import { localDateISO } from '../lib/utils';
 import { readsOf } from '../lib/bookFields';
 import type { Book, Stats as StatsData } from '../types';
 import GoalShelf from './GoalShelf';
@@ -7,6 +9,7 @@ import PushScreen from './PushScreen';
 import ReadRow from './ReadRow';
 import ScreenHeader, { HeaderButton } from './ScreenHeader';
 import StatDetail, { readingPaces, type StatKey } from './StatDetail';
+import ReadingWeek, { ReadingDaysSheet } from './ReadingWeek';
 import { computeYearReview, yearsWithReads } from '../lib/yearReview';
 import './Stats.css';
 
@@ -19,6 +22,8 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 interface Props {
   stats: StatsData | null;
   books: Book[];
+  /** Null when there is none to show. */
+  log: LogEntry[] | null;
   readingGoal: number;
   onBookClick: (book: Book) => void;
   onOpenYearReview: (year: number) => void;
@@ -69,8 +74,9 @@ function Row({ label, value, onClick }: { label: string; value?: string; onClick
   );
 }
 
-export default function Stats({ stats, books, readingGoal, onBookClick, onOpenYearReview, onOpenAccount, onAddBook }: Props) {
+export default function Stats({ stats, books, log, readingGoal, onBookClick, onOpenYearReview, onOpenAccount, onAddBook }: Props) {
   const [detail, setDetail] = useState<StatKey | null>(null);
+  const [readingDaysOpen, setReadingDaysOpen] = useState(false);
   const [screen, setScreen] = useState<'awards' | 'charts' | 'timeline' | null>(null);
   const account = <HeaderButton icon="user" label="Account" onClick={onOpenAccount} />;
 
@@ -98,6 +104,9 @@ export default function Stats({ stats, books, readingGoal, onBookClick, onOpenYe
   const rating = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '—';
   const pace = readingPaces(books).average;
   const streak = stats?.current_streak ?? null;
+  const todayKey = localDateISO();
+  const days = log && pagesByDay(log, books);
+  const readingStreak = days ? dayStreak(days, todayKey) : 0;
   const finished = books.flatMap(book => readsOf(book).map(read => ({ book, read })))
     .sort((a, b) => b.read.date_finished.localeCompare(a.read.date_finished)).slice(0, 5);
 
@@ -125,9 +134,11 @@ export default function Stats({ stats, books, readingGoal, onBookClick, onOpenYe
         ))}
       </div>
 
+      {days && <ReadingWeek days={days} today={todayKey} />}
       <PagesByMonth key={year} pages={pages} upTo={year === thisYear ? today.getMonth() : 11} />
 
       <div className="st-rows">
+        {days && <Row label="Reading days" value={readingStreak === 0 ? '—' : `${readingStreak} ${readingStreak === 1 ? 'day' : 'days'}`} onClick={() => setReadingDaysOpen(true)} />}
         <Row label="Pace" value={pace === null ? '—' : `${pace} pages a day`} onClick={() => setDetail('pace')} />
         <Row label="Streak" value={streak === null ? '—' : `${streak} ${streak === 1 ? 'month' : 'months'}`} onClick={() => setDetail('streak')} />
         {latest !== undefined && <Row label="Year in review" onClick={() => onOpenYearReview(year)} />}
@@ -148,6 +159,7 @@ export default function Stats({ stats, books, readingGoal, onBookClick, onOpenYe
       </section>
 
       <StatDetail stat={detail} books={books} streak={streak} onClose={() => setDetail(null)} />
+      {days && <ReadingDaysSheet open={readingDaysOpen} onClose={() => setReadingDaysOpen(false)} days={days} today={todayKey} />}
 
       <PushScreen open={screen !== null} onClose={() => setScreen(null)}
         title={screen === 'awards' ? 'Awards' : screen === 'charts' ? 'All charts' : 'Timeline'}

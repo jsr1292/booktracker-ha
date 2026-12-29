@@ -1,0 +1,22 @@
+.rw-week { margin-top: 24px; }
+.rw-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.rw-bars__day { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; min-height: 108px; padding: 0 3px; border: 0; background: none; color: var(--text3); font: inherit; }
+button.rw-bars__day { cursor: pointer; }
+.rw-bars__area { display: flex; align-items: flex-end; width: 100%; height: 86px; border-bottom: 1px solid var(--line); }
+.rw-bars__bar { width: 100%; min-height: 3px; border-radius: 3px 3px 0 0; background: var(--gold); }
+.rw-bars__letter { font-size: 11px; line-height: 1.2; }
+.rw-bars__day.is-picked .rw-bars__letter { color: var(--text); font-weight: 700; }
+.rw-bars__day.is-future { opacity: .4; }
+.rw-detail { padding: 0 20px 24px; }
+.rw-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; }
+.rw-grid__day { aspect-ratio: 1; border-radius: 3px; background: var(--fill-2); }
+.rw-grid__day--1 { background: var(--gold); opacity: .35; }
+.rw-grid__day--2 { background: var(--gold); opacity: .55; }
+.rw-grid__day--3 { background: var(--gold); opacity: .75; }
+.rw-grid__day--4 { background: var(--gold); }
+.rw-grid__day.is-today { outline: 1px solid var(--text2); outline-offset: 2px; }
+.rw-grid__day.is-future { opacity: .35; }
+.rw-detail__longest { margin: 20px 0 16px; color: var(--text2); font-size: 14px; }
+.rw-detail__weeks { list-style: none; }
+.rw-detail__weeks li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.rw-detail__weeks li span:last-child { flex-shrink: 0; color: var(--text2); font-size: 13px; font-variant-numeric: tabular-nums; }

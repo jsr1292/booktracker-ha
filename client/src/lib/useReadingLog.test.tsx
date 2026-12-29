@@ -9,7 +9,13 @@ vi.mock('./auth', () => ({ isLoggedIn: () => auth.loggedIn, fetchReadingLog: aut
 const book = (current_page: number, notes = ''): Book => ({ id: 1, title: 'Book', status: 'reading', pages: 200, current_page, notes, created_at: '', updated_at: '' });
 const entry: LogEntry = { book_id: 1, from_page: 10, to_page: 20, at: '2026-12-29T12:00:00Z' };
 
-beforeEach(() => { auth.loggedIn = true; auth.fetchReadingLog.mockReset(); });
+function storage() {
+  const items = new Map<string, string>();
+  return { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => { items.set(key, value); },
+    removeItem: (key: string) => { items.delete(key); }, get length() { return items.size; } };
+}
+
+beforeEach(() => { vi.stubGlobal('localStorage', storage()); auth.loggedIn = true; auth.fetchReadingLog.mockReset(); });
 
 test('fetches when enabled, then only for a changed page, status or book set', async () => {
   auth.fetchReadingLog.mockResolvedValue([entry]);
@@ -36,7 +42,7 @@ test('keeps the previous answer on failure and clears it on sign-out', async () 
   expect(result.current).toEqual([entry]);
   auth.loggedIn = false;
   rerender({ books: [book(30)] });
-  await waitFor(() => expect(result.current).toEqual([]));
+  await waitFor(() => expect(result.current).toBeNull());
 });
 
 test('ignores a late answer after sign-out', async () => {
@@ -47,7 +53,8 @@ test('ignores a late answer after sign-out', async () => {
   auth.loggedIn = false;
   rerender({ enabled: false });
   await act(async () => answer([entry]));
-  expect(result.current).toEqual([]);
+  expect(result.current).toBeNull();
+  expect(localStorage.length).toBe(0);
 });
 
 test('a late answer for an older page cannot replace the newer log', async () => {
@@ -59,4 +66,29 @@ test('a late answer for an older page cannot replace the newer log', async () =>
   await waitFor(() => expect(result.current).toEqual([entry]));
   await act(async () => olderAnswer([]));
   expect(result.current).toEqual([entry]);
+});
+
+test('the last log is there at once on the next launch, also without a connection, and goes on sign-out', async () => {
+  auth.fetchReadingLog.mockResolvedValueOnce([entry]).mockRejectedValue(new Error('offline'));
+  const first = renderHook(() => useReadingLog([book(20)], true));
+  expect(first.result.current).toBeNull();
+  await waitFor(() => expect(first.result.current).toEqual([entry]));
+  first.unmount();
+  const second = renderHook(() => useReadingLog([book(20)], true));
+  expect(second.result.current).toEqual([entry]);
+  await waitFor(() => expect(auth.fetchReadingLog).toHaveBeenCalledTimes(2));
+  expect(second.result.current).toEqual([entry]);
+  auth.loggedIn = false;
+  second.rerender();
+  await waitFor(() => expect(second.result.current).toBeNull());
+  second.unmount();
+  auth.loggedIn = true;
+  expect(renderHook(() => useReadingLog([book(20)], false)).result.current).toBeNull();
+});
+
+test('a damaged saved log is ignored', () => {
+  localStorage.setItem('booktracker_reading_log', '{"not": "a list"}');
+  expect(renderHook(() => useReadingLog([], false)).result.current).toBeNull();
+  localStorage.setItem('booktracker_reading_log', 'oops');
+  expect(renderHook(() => useReadingLog([], false)).result.current).toBeNull();
 });

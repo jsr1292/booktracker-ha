@@ -29,6 +29,7 @@ import { SkeletonHome, SkeletonLibrary } from './components/SkeletonCard';
 import { lookupISBN } from './api/bookLookup';
 import { getReadingGoal, setReadingGoal } from './lib/settings';
 import { awardIcon } from './lib/awardIcons';
+import useReadingLog from './lib/useReadingLog';
 
 // Lazy-load heavy components to reduce initial bundle size
 const Recommendations = lazy(() => import('./components/Recommendations'));
@@ -140,6 +141,7 @@ export default function App() {
   const [page, setPage] = useState<Page>('dashboard');
   const [slideDir, setSlideDir] = useState<'left' | 'right' | 'none'>('none');
   const [books, setBooks] = useState<Book[]>([]);
+  const log = useReadingLog(books, true);
   const [stats, setStats] = useState<Stats | null>(null);
   const [readingGoal, setReadingGoalState] = useState(12);
   const [showForm, setShowForm] = useState(false);
@@ -563,7 +565,7 @@ export default function App() {
             <SkeletonHome />
           ) : (
             <PullToRefresh onRefresh={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}>
-              <Dashboard books={books} readingGoal={readingGoal}
+              <Dashboard books={books} log={log ?? []} readingGoal={readingGoal}
                 onSaveGoal={async goal => { setReadingGoalState(await setReadingGoal(goal)); }}
                 onAddBook={handleAddBook} onBookClick={openBook} onSaveProgress={saveProgress} onFinishBook={finishBook}
                 onOpenLibrary={status => { setLibraryFilter({ key: Date.now(), status }); navigateTo('books'); }}
@@ -584,7 +586,7 @@ export default function App() {
           </Suspense></ErrorBoundary>}
           {page === 'stats' && (waitingForBooks ? (
             <div aria-busy="true"><ScreenHeader title="Stats" /><PageLoader /></div>
-          ) : <ErrorBoundary><StatsScreen stats={stats} books={books} readingGoal={readingGoal}
+          ) : <ErrorBoundary><StatsScreen stats={stats} books={books} log={log} readingGoal={readingGoal}
             onBookClick={openBook} onOpenYearReview={setReviewYear} onOpenAccount={() => setShowAccount(true)} onAddBook={handleAddBook} /></ErrorBoundary>)}
         </div>
       </main>
@@ -632,7 +634,7 @@ export default function App() {
 
       {/* One page per book: a tap on another while this one slides away must not close the new one. */}
       <PushScreen key={detailBookId} open={!!detailBook} onClose={() => setDetailBookId(null)} label={detailBook?.title ?? 'Book'}>
-        {detailBook && <BookPage book={detailBook} openLibraryKey={detailBook.openlibrary_key ?? undefined}
+        {detailBook && <BookPage book={detailBook} log={log ?? []} openLibraryKey={detailBook.openlibrary_key ?? undefined}
           onSaveProgress={page => saveProgress(detailBook, page)} onMarkFinished={() => finishBook(detailBook)}
           onStartReading={() => startReading(detailBook)}
           onReread={async () => { await Promise.all([fetchBooks(), fetchStats()]); }}
