@@ -181,11 +181,9 @@ async function syncFromServer(): Promise<void> {
         // Already exists locally — just link the IDs
         setServerId(existing.id, sb.id);
       } else {
-        // Truly new book from server — add to local
-        const { id: _sid, ...bookData } = sb;
-        void _sid;
-        const newId = await db.books.add({ ...bookData, updated_at: now } as Book);
-        setServerId(newId, sb.id);
+        // Truly new book from server — cached under its server id, like every other
+        await db.books.put({ ...sb, updated_at: now } as Book);
+        setServerId(sb.id, sb.id);
       }
     }
   }
