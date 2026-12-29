@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { ToastItem } from '../components/Toasts';
 
-type ToastId = 'progress' | 'finish' | 'error' | 'import' | 'update' | 'install';
+type ToastId = 'progress' | 'finish' | 'error' | 'import' | 'update' | 'install' | 'covers';
 export type AppToast = Omit<ToastItem, 'id'> & { id: ToastId };
 
 export default function useToasts() {

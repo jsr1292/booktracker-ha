@@ -1,0 +1,14 @@
+.cover-search { padding: 0 20px 24px; }
+.cover-search__status { margin-top: 4px; font-size: 16px; }
+.cover-search h3 { font-size: 15px; font-weight: 600; }
+.cover-search__track { height: 4px; margin: 18px 0 8px; overflow: hidden; border-radius: var(--r-pill); background: var(--line); }
+.cover-search__track > div { height: 100%; background: var(--gold); transform-origin: left; transition: transform 180ms ease-out; }
+.cover-search__count, .cover-search__hint, .cover-search__section p { color: var(--text2); font-size: 13px; }
+.cover-search__hint { margin: 24px 0 16px; }
+.cover-search__section { margin: 20px 0; }
+.cover-search__section h3 { margin-bottom: 4px; }
+.cover-search__books { margin-top: 8px; border-top: 1px solid var(--line); }
+.cover-search__books button { display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: 52px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); text-align: left; cursor: pointer; }
+.cover-search__books span, .cover-search__books small { overflow-wrap: anywhere; }
+.cover-search__books small { color: var(--text2); font-size: 13px; }
+.cover-search__actions { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }

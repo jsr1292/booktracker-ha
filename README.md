@@ -22,6 +22,7 @@ Track your reading, scan barcodes, unlock achievements, and visualize your readi
 - Rate books (1–5 stars), record pages, genre, language, dates
 - Add personal notes per book
 - Search, filter, and sort your collection
+- Look up missing or broken covers in Open Library, Apple Books and Google Books for new books or from the account screen
 
 ### 📊 Statistics Dashboard
 - Books finished, total pages, reading streaks

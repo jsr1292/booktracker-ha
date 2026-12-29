@@ -11,11 +11,13 @@ import Dashboard from './components/Dashboard';
 import BottomNav from './components/BottomNav';
 import AuthScreen from './components/AuthScreen';
 import AccountSheet from './components/AccountSheet';
+import CoverSearchSheet from './components/CoverSearchSheet';
 import StatsScreen from './components/Stats';
 import Toasts from './components/Toasts';
 import PushScreen, { useDialogFocus } from './components/PushScreen';
 import { pushOverlay } from './lib/overlayHistory';
 import useToasts from './lib/useToasts';
+import useMissingCovers from './lib/useMissingCovers';
 import useBookActions from './lib/useBookActions';
 import PullToRefresh from './components/PullToRefresh';
 import AchievementConfetti from './components/AchievementConfetti';
@@ -210,6 +212,7 @@ export default function App() {
   }, []);
 
   const applyBook = useCallback((saved: Book) => setBooks(all => all.map(b => b.id === saved.id ? saved : b)), []);
+  const covers = useMissingCovers({ applyBook, showToast, dismissToast });
   const { saveProgress, finishBook, startReading } = useBookActions({
     applyBook, refreshBooks: fetchBooks, refreshStats: fetchStats, show: showToast, dismiss: dismissToast, reportError,
   });
@@ -278,6 +281,8 @@ export default function App() {
   useEffect(() => {
     // Register 401 handler — auto-logout on token expiry
     setOnAuthExpired(() => {
+      covers.reset();
+      setShowAccount(false);
       setIsAuthenticated(false);
       setUsername(null);
       setAuthChecked(true);
@@ -313,6 +318,7 @@ export default function App() {
   }, []);
 
   const handleLogout = useCallback(() => {
+    covers.reset();
     stopAutoSync();
     logout();
     setIsAuthenticated(false);
@@ -321,7 +327,7 @@ export default function App() {
     // Their Undo belongs to the account that just left.
     dismissToast('progress');
     dismissToast('finish');
-  }, [dismissToast]);
+  }, [dismissToast, covers.reset]);
 
   useEffect(() => {
     Promise.all([fetchBooks(), fetchStats()]).finally(() => {
@@ -380,7 +386,7 @@ export default function App() {
 
   // Errors reach BookForm, which shows them inside the modal.
   const handleCreateBook = async (data: any) => {
-    await createBook(data);
+    covers.fillIn(await createBook(data));
     await fetchBooks();
     await fetchStats();
     onBookChange();
@@ -390,7 +396,9 @@ export default function App() {
 
   const handleUpdateBook = async (data: any) => {
     if (!editingBook || editingBook.id == null) return;
-    await updateBook(editingBook.id, data);
+    // The form may be older than a cover found while it was open: only a changed one is saved.
+    const { cover_url, ...rest } = data;
+    await updateBook(editingBook.id, (cover_url ?? null) === (editingBook.cover_url ?? null) ? rest : data);
     await fetchBooks();
     await fetchStats();
     onBookChange();
@@ -431,7 +439,7 @@ export default function App() {
 
   const handleRecommendationQuickAdd = async (data: Partial<Book>) => {
     if (!data.title) throw new Error('Book title is required');
-    await createBook({ ...data, title: data.title, status: 'planned' });
+    covers.fillIn(await createBook({ ...data, title: data.title, status: 'planned' }));
     await Promise.all([fetchBooks(), fetchStats()]);
     onBookChange();
   };
@@ -543,7 +551,12 @@ export default function App() {
       <AccountSheet open={showAccount} onClose={() => setShowAccount(false)} username={username}
         theme={theme} onTheme={setTheme} onExport={handleExport} onImport={handleImportClick}
         onChangePassword={() => { setShowAccount(false); setShowChangePassword(true); }}
+        onFindCovers={() => { setShowAccount(false); void covers.start(books); }}
+        coverProgress={covers.state.phase === 'checking' || covers.state.phase === 'searching'
+          ? `${covers.state.done} of ${covers.state.total}` : null}
         onLogout={() => { setShowAccount(false); handleLogout(); }} />
+      <CoverSearchSheet open={covers.open} state={covers.state} onClose={covers.close} onStop={covers.stop}
+        onRetry={() => void covers.start(books)} onBook={book => { covers.close(); openBook(book); }} />
       <main className="page-container">
         <div key={page} className={`page-slide-${slideDir}`}>
           {page === 'dashboard' && (waitingForBooks ? (
