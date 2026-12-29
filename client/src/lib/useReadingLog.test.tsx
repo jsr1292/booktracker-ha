@@ -89,6 +89,8 @@ test('the last log is there at once on the next launch, also without a connectio
 test('a damaged saved log is ignored', () => {
   localStorage.setItem('booktracker_reading_log', '{"not": "a list"}');
   expect(renderHook(() => useReadingLog([], false)).result.current).toBeNull();
+  localStorage.setItem('booktracker_reading_log', '[null]');
+  expect(renderHook(() => useReadingLog([], false)).result.current).toBeNull();
   localStorage.setItem('booktracker_reading_log', 'oops');
   expect(renderHook(() => useReadingLog([], false)).result.current).toBeNull();
 });

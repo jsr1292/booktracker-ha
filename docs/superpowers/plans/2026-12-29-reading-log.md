@@ -45,7 +45,7 @@ CREATE INDEX IF NOT EXISTS idx_reading_log_user_at ON reading_log(user_id, at);
 **Produces:** `logProgress(db, before: BookRow, after: BookRow, now?: Date): void`
 - Where a book stands: its `current_page`; for a finished one its `pages` when `date_finished` is no more than one day away from `now`'s UTC date, else unknown.
 - Nothing is written unless `before` or `after` is `reading`, both pages are known and they differ; nor when a finished book starts to be read again (`past_reads` changed), nor on a move to `planned`.
-- Progress that was cleared is written as page 0, so clearing takes pages off and its Undo gives them back.
+- Progress that was cleared is written as page 0. Setting a page again, however much later, continues that row: the two are one correction, dated when the page was set.
 - If the book's latest row has `to_page` equal to the old page and a `last_at` under 30 minutes ago, that row moves to the new page (and is deleted when that brings it back to its own `from_page`). Otherwise a new row, `from_page` null when there was no old page.
 
 Call it from PATCH and PUT, in one `db.transaction` with the UPDATE. Not from the cover-only PATCH, not from POST. `DELETE /api/books/:id` also deletes the book's rows (same transaction, only when the book was the user's).
@@ -68,7 +68,7 @@ export function dayStreak(days: Map<string, number>, today: string): number
 export function longestStreak(days: Map<string, number>): number
 export function finishEstimate(book: Book, entries: LogEntry[], today: string): { perDay: number; date: string } | null
 ```
-- `finishEstimate`: needs `status` reading, `pages`, and a `current_page` below it. Entries before `date_started` belong to an earlier read and are ignored. With entries, but none in the last 14 days (today included): null (it has stalled). With entries in that window: span = 14 days when there are older ones, else from `date_started` when that is in the window, else from the first entry; from a span of 3 days on, pace = pages read in the window / span. While the log is too young for that, or empty, and the book was started at least 2 days ago: pace = `current_page` / days since then, inclusive. Below 1 page a day or more than 365 days away: null. `date` = today + ceil(pages left / pace); `perDay` rounded.
+- `finishEstimate`: needs `status` reading, `pages`, and a `current_page` below it. Entries before `date_started` belong to an earlier read and are ignored. With entries, but none in the last 14 days (today included): null (it has stalled). A book started in those 14 days, or whose log is too young to tell: pace = `current_page` / days since the start, inclusive, from the third day on. Otherwise pace = pages read in the window / 14, or / days since the first entry when there are no older ones or the last older one is 14 days or more before it (back after a pause: null until the third day). Below 1 page a day or more than 365 days away: null. `date` = today + ceil(pages left / pace); `perDay` rounded.
 - Day arithmetic must survive the clock change (use local calendar dates, not 86 400 000 ms steps on local midnights).
 - `useReadingLog(books: Book[], enabled: boolean): LogEntry[]`: fetches when enabled and signed in, and again only when a book's page, status or the set of books changes, not on every background sync. Keeps the last answer when a fetch fails; empties on sign-out; ignores a late answer.
 

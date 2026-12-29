@@ -85,7 +85,7 @@ export function longestStreak(days: Map<string, number>): number {
   return best;
 }
 
-/** When the book will be done at the pace of the last two weeks or, while the log is too young to tell, since it was started. */
+/** When the book will be done at its pace: since it was started, or in the last two weeks once that is longer ago. */
 export function finishEstimate(book: Book, entries: LogEntry[], today: string): { perDay: number; date: string } | null {
   if (book.status !== 'reading' || !book.pages || book.current_page == null || book.current_page >= book.pages) return null;
   const current = dateNumber(today);
@@ -98,13 +98,16 @@ export function finishEstimate(book: Book, entries: LogEntry[], today: string): 
   if (own.length && !recent.length) return null;
 
   let pace: number | null = null;
-  if (recent.length) {
-    const first = recent.length < own.length ? windowStart
-      : started !== null && started >= windowStart ? started
-      : Math.min(...recent.map(dayOf));
-    const span = current - first + 1;
+  if (recent.length && (started === null || started < windowStart)) {
+    const firstDay = Math.min(...recent.map(dayOf));
+    const older = own.filter(entry => dayOf(entry) < windowStart).map(dayOf);
+    // Back after two weeks or more without it: the days away say nothing about the pace now.
+    const resumed = older.length > 0 && firstDay - Math.max(...older) >= RECENT;
+    const span = current - (older.length && !resumed ? windowStart : firstDay) + 1;
     if (span >= 3) pace = [...pagesByDay(recent, [book]).values()].reduce((sum, pages) => sum + pages, 0) / span;
+    else if (resumed) return null;
   }
+  // The log is too young to tell, or the whole read is recent.
   if (pace === null && started !== null && current - started >= 2) pace = book.current_page / (current - started + 1);
   if (pace === null || !(pace >= 1)) return null;
   const daysLeft = Math.ceil((book.pages - book.current_page) / pace);

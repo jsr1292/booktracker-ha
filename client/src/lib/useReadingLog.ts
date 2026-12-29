@@ -9,7 +9,7 @@ const KEY = 'booktracker_reading_log';
 function savedLog(): LogEntry[] | null {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return Array.isArray(saved) ? saved : null;
+    return Array.isArray(saved) && saved.every(entry => typeof entry?.at === 'string') ? saved : null;
   } catch { return null; }
 }
 

@@ -103,6 +103,21 @@ test('clearing progress and typing the right page is one correction', () => {
   } finally { db.close(); }
 });
 
+test('clearing progress and setting it again hours or days later is one correction too', () => {
+  const { db, rows } = fixture();
+  try {
+    const cleared = book({ current_page: null });
+    logProgress(db, book({ current_page: 170 }), book({ current_page: 190 }), at('08:00'));
+    logProgress(db, book({ current_page: 190 }), cleared, at('12:00'));
+    logProgress(db, cleared, book({ current_page: 195 }), at('12:40'));
+    assert.deepEqual(moves(rows()), [[170, 190], [190, 195]]);
+    assert.equal((rows()[1] as { at: string }).at, '2026-12-29 12:40:00', 'counts when it was set again');
+    logProgress(db, book({ current_page: 195 }), cleared, at('14:00'));
+    logProgress(db, cleared, book({ current_page: 195 }), new Date('2026-12-31T09:00:00Z'));
+    assert.deepEqual(moves(rows()), [[170, 190], [190, 195]], 'back to the same page: nothing happened');
+  } finally { db.close(); }
+});
+
 test('a finish with an old date, and undoing it, log nothing', () => {
   const { db, rows } = fixture();
   try {

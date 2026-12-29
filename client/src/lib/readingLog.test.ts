@@ -89,7 +89,7 @@ test('an earlier read of the same book does not slow down the estimate', () => {
 });
 
 test('older entries make the window a full fourteen days', () => {
-  expect(finishEstimate(book({ current_page: 100 }), [row('2026-12-01T12:00:00Z', 0, 20), row('2026-12-29T12:00:00Z', 20, 48)], '2026-12-29'))
+  expect(finishEstimate(book({ current_page: 100 }), [row('2026-12-14T12:00:00Z', 0, 20), row('2026-12-20T12:00:00Z', 20, 30), row('2026-12-29T12:00:00Z', 30, 48)], '2026-12-29'))
     .toEqual({ perDay: 2, date: '2027-02-17' });
 });
 
@@ -107,4 +107,17 @@ test('without log, start-date pace works after two days and crosses year end', (
 test('estimate rejects pace below one page a day and more than a year left', () => {
   expect(finishEstimate(book({ current_page: 10, date_started: '2026-01-01' }), [], '2026-12-29')).toBeNull();
   expect(finishEstimate(book({ pages: 4000, current_page: 30, date_started: '2026-12-27' }), [], '2026-12-29')).toBeNull();
+});
+
+test('a book started days before the log began is judged by all its pages, not only the logged ones', () => {
+  expect(finishEstimate(book({ pages: 400, current_page: 170, date_started: '2026-12-24' }), [row('2026-12-29T12:00:00Z', 150, 170)], '2026-12-29'))
+    .toEqual({ perDay: 28, date: '2027-01-07' });
+});
+
+test('the first days back after a long pause give no estimate, then only the days since count', () => {
+  const paused = book({ pages: 300, current_page: 130, date_started: '2026-10-20' });
+  const before = [row('2026-11-18T12:00:00Z', 60, 80), row('2026-11-20T12:00:00Z', 80, 100)];
+  expect(finishEstimate(paused, [...before, row('2026-12-29T12:00:00Z', 100, 130)], '2026-12-29')).toBeNull();
+  expect(finishEstimate(paused, [...before, row('2026-12-27T12:00:00Z', 100, 115), row('2026-12-29T12:00:00Z', 115, 130)], '2026-12-29'))
+    .toEqual({ perDay: 10, date: '2027-01-15' });
 });
