@@ -15,6 +15,7 @@ import { sanitize, safePages, safeDate, safeDaysBetween, safeIsbn, safeWorkKey, 
 import { createLoginThrottle } from './shared/loginThrottle.js';
 import { computeAchievements, type AchievementStats } from './shared/achievements.js';
 import { createGoogleBooks } from './shared/googleBooks.js';
+import { logProgress } from './shared/readingLog.js';
 
 function cleanFormat(value: unknown): 'paper' | 'ebook' | 'audio' | null {
   return value === 'paper' || value === 'ebook' || value === 'audio' ? value : null;
@@ -158,6 +159,13 @@ db.exec(`
   )
 `);
 
+db.exec(`CREATE TABLE IF NOT EXISTS reading_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, book_id INTEGER NOT NULL,
+  from_page INTEGER, to_page INTEGER NOT NULL,
+  at TEXT NOT NULL, last_at TEXT NOT NULL
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_reading_log_user_at ON reading_log(user_id, at)');
+
 // Migration: add user_id column to existing books table (safe: only runs if column doesn't exist)
 try { db.exec(`ALTER TABLE books ADD COLUMN user_id INTEGER DEFAULT 1`); } catch (_) { /* column already exists */ }
 // Migration: add token_version column for JWT revocation on password change
@@ -186,6 +194,16 @@ interface BookRow {
 
 function toBook(book: BookRow) {
   return { ...book, tags: parseArray(book.tags), past_reads: parseArray(book.past_reads) };
+}
+
+function updateBookWithLog(before: BookRow, update: () => void): BookRow {
+  return db.transaction(() => {
+    update();
+    const after = db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(before.id, before.user_id) as BookRow;
+    try { logProgress(db, before, after); }
+    catch (err) { console.warn('[reading log]', err); }
+    return after;
+  })();
 }
 
 // ── Auth Routes ──────────────────────────────────────────────────────────────
@@ -617,6 +635,18 @@ app.get('/api/books', requireAuth, (req: AuthRequest, res: Response) => {
   }
 });
 
+app.get('/api/reading-log', requireAuth, (req: AuthRequest, res: Response) => {
+  try {
+    const rows = db.prepare(`SELECT book_id, from_page, to_page, at FROM reading_log
+      WHERE user_id=? AND at >= datetime('now', '-400 days') ORDER BY at, id`).all(req.userId) as {
+        book_id: number; from_page: number | null; to_page: number; at: string;
+      }[];
+    res.json(rows.map(row => ({ ...row, at: row.at.replace(' ', 'T') + '.000Z' })));
+  } catch (err: unknown) {
+    sendServerError(res, err);
+  }
+});
+
 app.post('/api/books', requireAuth, (req: AuthRequest, res: Response) => {
   try {
     const {
@@ -757,7 +787,8 @@ app.patch('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
       ? (sanitize(notes ?? '').slice(0, MAX_NOTES) || null)
       : existing.notes;
 
-    db.prepare(`
+    const updated = updateBookWithLog(existing, () => {
+      db.prepare(`
       UPDATE books SET title=?,author=?,status=?,rating=?,pages=?,genre=?,language=?,
       cover_url=?,description=?,date_started=?,date_finished=?,planned_date=?,notes=?,current_page=?,isbn=?,openlibrary_key=?,
       format=?,series=?,series_index=?,tags=?,past_reads=?,updated_at=datetime('now') WHERE id=?`)
@@ -780,8 +811,9 @@ app.patch('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
         past_reads !== undefined ? JSON.stringify(cleanPastReads(past_reads)) : existing.past_reads,
         id,
       );
+    });
 
-    res.json(toBook(db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow));
+    res.json(toBook(updated));
   } catch (err: unknown) {
     sendServerError(res, err);
   }
@@ -819,7 +851,8 @@ app.put('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
       if (ds > de) { res.status(400).json({ error: 'date_started cannot be after date_finished' }); return; }
     }
 
-    db.prepare(`
+    const updated = updateBookWithLog(existing, () => {
+      db.prepare(`
       UPDATE books SET title=?,author=?,status=?,rating=?,pages=?,genre=?,language=?,
       cover_url=?,description=?,date_started=?,date_finished=?,planned_date=?,notes=?,current_page=?,isbn=?,openlibrary_key=?,
       format=?,series=?,series_index=?,tags=?,past_reads=?,updated_at=datetime('now') WHERE id=?`)
@@ -839,8 +872,9 @@ app.put('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
         JSON.stringify(cleanTags(tags)), JSON.stringify(cleanPastReads(past_reads)),
         id,
       );
+    });
 
-    res.json(toBook(db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow));
+    res.json(toBook(updated));
   } catch (err: unknown) {
     sendServerError(res, err);
   }
@@ -850,7 +884,11 @@ app.delete('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
   try {
     const id = safeId(req.params.id);
     if (!id) { res.status(400).json({ error: 'Invalid book ID' }); return; }
-    const info = db.prepare('DELETE FROM books WHERE id=? AND user_id=?').run(id, req.userId);
+    const info = db.transaction(() => {
+      const deleted = db.prepare('DELETE FROM books WHERE id=? AND user_id=?').run(id, req.userId);
+      if (deleted.changes) db.prepare('DELETE FROM reading_log WHERE book_id=? AND user_id=?').run(id, req.userId);
+      return deleted;
+    })();
     if (info.changes === 0) { res.status(404).json({ error: 'Book not found' }); return; }
     res.json({ success: true });
   } catch (err: unknown) {

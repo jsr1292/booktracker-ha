@@ -43,8 +43,9 @@ CREATE INDEX IF NOT EXISTS idx_reading_log_user_at ON reading_log(user_id, at);
 `at` is when the session's first update was saved, `last_at` its latest, both UTC as `datetime('now')` writes them.
 
 **Produces:** `logProgress(db, before: BookRow, after: BookRow, now?: Date): void`
-- The page a row stands at: `reading` and `abandoned` → `current_page`; `finished` → `pages` when `date_finished` is no more than one day away from `now`'s UTC date, else null; `planned` → null.
-- Nothing is written unless `before` or `after` is `reading`, the new page is not null, and it differs from the old one.
+- Where a book stands: its `current_page`; for a finished one its `pages` when `date_finished` is no more than one day away from `now`'s UTC date, else unknown.
+- Nothing is written unless `before` or `after` is `reading`, both pages are known and they differ; nor when a finished book starts to be read again (`past_reads` changed), nor on a move to `planned`.
+- Progress that was cleared is written as page 0, so clearing takes pages off and its Undo gives them back.
 - If the book's latest row has `to_page` equal to the old page and a `last_at` under 30 minutes ago, that row moves to the new page (and is deleted when that brings it back to its own `from_page`). Otherwise a new row, `from_page` null when there was no old page.
 
 Call it from PATCH and PUT, in one `db.transaction` with the UPDATE. Not from the cover-only PATCH, not from POST. `DELETE /api/books/:id` also deletes the book's rows (same transaction, only when the book was the user's).
@@ -73,7 +74,9 @@ export function finishEstimate(book: Book, entries: LogEntry[], today: string): 
 
 ### Task 3: Showing it
 
-**Files:** create `client/src/components/ReadingWeek.tsx`, `.css`, `.test.tsx`; modify `Dashboard.tsx/.css`, `BookPage.tsx/.css`, `Stats.tsx/.css`, `App.tsx`, `README.md`; tests beside each.
+**Consumes:** everything Task 2 produces, as committed in `client/src/lib/readingLog.ts` and `useReadingLog.ts`. `App.tsx` calls `useReadingLog(books, true)` once and passes the entries down as `log: LogEntry[]`; days come from `localDateISO()`.
+
+**Files:** create `client/src/components/ReadingWeek.tsx`, `.css`, `.test.tsx` (the "This week" block and the "Reading days" sheet), `FinishEstimate.tsx` + test (the one line, used by Home and the book's page); modify `Dashboard.tsx/.css`, `BookPage.tsx/.css`, `Stats.tsx/.css`, `App.tsx`, `README.md`; tests beside each.
 
 - Home, under the slider of the book in progress, and on the book's page under its slider: one quiet line (13px, `--text2`): "About 23 pages a day · finish around 12 January". Day and month as in the rest of the app (`en-GB`); the year only when it isn't this year. "tomorrow" when that's the date. Nothing when there is no estimate. It must not make the page jump while the slider moves: it follows the saved page.
 - Stats, between the three numbers and "Pages by month": heading "This week", a readout "84 pages · 5 days in a row" ("1 page", "1 day"; the streak part left out below 2), and seven bars, M T W T F S S, built like `PagesByMonth` (tap a day: the readout shows that day, e.g. "Tuesday · 31 pages"; tap again: back). Days still to come are faint. With no log yet: the heading and "Move the page slider as you read, and your week shows up here."
