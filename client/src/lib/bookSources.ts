@@ -4,6 +4,7 @@ import { lookupBne, type BneBook } from './bne';
 import { isUnrequestedSupplement, matchesFor, normalizeTitle, sameBook, sharesAuthor } from './bookMatch';
 import { getSourceConfig, lookupGoogleIsbn, searchGoogle, withSourceTimeout } from './googleBooks';
 import * as ol from './openLibrary';
+import type { ImageCheck } from './coverImage';
 
 export const ORDER = {
   scan: ['google', 'openLibrary', 'bne'],
@@ -20,6 +21,73 @@ type Answer<T> = { answered: true; value: T } | { answered: false; value: null }
 
 // One scan takes Open Library 3 to 5 seconds (three requests), so the usual limit would cut it off.
 const OPEN_LIBRARY_MS = 10_000;
+
+export type CoverAnswer = { url: string } | 'none' | 'unanswered';
+
+export async function findCover(
+  book: { title: string; author?: string | null; isbn?: string | null; cover_url?: string | null },
+  options: { check: (url: string) => Promise<ImageCheck>; beforeApple?: () => Promise<void> },
+): Promise<CoverAnswer> {
+  const config = await getSourceConfig();
+  const author = book.author?.trim() || null;
+  const identity = { title: book.title, author: author ?? '' };
+  const seen = new Set([book.cover_url].filter((url): url is string => !!url));
+  let unanswered = false;
+  const tryCover = async (url: string | null | undefined, source: BookSource): Promise<CoverAnswer | null> => {
+    if (!url || seen.has(url)) return null;
+    if (source === 'openLibrary' && !/^https:\/\/covers\.openlibrary\.org\/b\/id\/\d+-[SML]\.jpg(?:[?#]|$)/i.test(url)) return null;
+    seen.add(url);
+    let result: ImageCheck;
+    try { result = await options.check(url); } catch { result = 'unknown'; }
+    if (result === 'unknown') unanswered = true;
+    return result === 'ok' ? { url } : null;
+  };
+  for (const source of ORDER.cover) {
+    if (source === 'google' && !config.google) continue;
+    if (source === 'apple') {
+      if (!author) continue;
+      try { await options.beforeApple?.(); } catch { unanswered = true; continue; }
+    }
+    if (source === 'openLibrary') {
+      if (book.isbn) {
+        const edition = await ask(() => ol.lookupIsbn(book.isbn!), OPEN_LIBRARY_MS);
+        if (!edition.answered) unanswered = true;
+        const matched = sameEdition(edition.value ? { ...edition.value, source, key: edition.value.workKey, isbn: book.isbn!, series: null, seriesIndex: null } : null, identity as BookResult);
+        const found = await tryCover(matched?.coverUrl, source);
+        if (found) return found;
+      }
+      if (author) {
+        const works = await ask(() => ol.findOpenLibraryWorks(book.title, author), OPEN_LIBRARY_MS);
+        if (!works.answered) unanswered = true;
+        for (const hit of matchesFor(identity, works.value ?? [])) {
+          const found = await tryCover(hit.coverUrl, source);
+          if (found) return found;
+        }
+      }
+    } else if (source === 'apple') {
+      const apple = await ask(() => findApple(book.title, author!, config.country));
+      if (!apple.answered) unanswered = true;
+      const found = await tryCover(apple.value?.coverUrl, source);
+      if (found) return found;
+    } else if (source === 'google') {
+      if (book.isbn) {
+        const edition = await ask(() => lookupGoogleIsbn(book.isbn!));
+        if (!edition.answered) unanswered = true;
+        const found = await tryCover(sameEdition(edition.value, identity as BookResult)?.coverUrl, source);
+        if (found) return found;
+      }
+      if (author) {
+        const books = await ask(() => searchGoogle(`${book.title} ${author}`));
+        if (!books.answered) unanswered = true;
+        for (const hit of matchesFor(identity, books.value ?? [])) {
+          const found = await tryCover(hit.coverUrl, source);
+          if (found) return found;
+        }
+      }
+    }
+  }
+  return unanswered ? 'unanswered' : 'none';
+}
 
 async function ask<T>(request: () => Promise<T>, ms?: number): Promise<Answer<T>> {
   try { return { answered: true, value: await withSourceTimeout(request, ms) }; }

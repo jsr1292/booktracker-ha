@@ -45,6 +45,70 @@ test('publishes the specified field orders', () => {
     description: ['apple', 'google', 'openLibrary'], genre: ['apple', 'openLibrary', 'google'], search: ['apple', 'google', 'openLibrary'] });
 });
 
+test('findCover checks Open Library, Apple, then Google and keeps Apple links', async () => {
+  const seen: string[] = [];
+  const check = vi.fn(async (url: string) => { seen.push(url); return url === appleBook.coverUrl ? 'ok' as const : 'broken' as const; });
+  expect(await sources.findCover({ ...identity, isbn: '9780306406157' }, { check })).toEqual({ url: appleBook.coverUrl });
+  expect(seen).toEqual([olBook.coverUrl, appleBook.coverUrl]);
+  expect(auth.fetchGoogleSearch).not.toHaveBeenCalled();
+  expect(apple.findApple).toHaveBeenCalledWith(identity.title, identity.author, 'es');
+});
+
+test('findCover prefers an ISBN edition and skips repeated and current addresses', async () => {
+  vi.mocked(ol.findOpenLibraryWorks).mockResolvedValue([{ ...olSearchBook(), coverUrl: olBook.coverUrl }, { ...olSearchBook(), coverUrl: 'https://covers.openlibrary.org/b/id/2-M.jpg' }]);
+  const check = vi.fn().mockResolvedValue('broken');
+  await sources.findCover({ ...identity, isbn: '9780306406157', cover_url: olBook.coverUrl }, { check });
+  expect(check).toHaveBeenCalledWith('https://covers.openlibrary.org/b/id/2-M.jpg');
+  expect(check).not.toHaveBeenCalledWith(olBook.coverUrl);
+  vi.mocked(ol.lookupIsbn).mockResolvedValue({ ...olBook, coverUrl: 'https://covers.openlibrary.org/b/id/3-M.jpg' });
+  check.mockResolvedValue('ok');
+  expect(await sources.findCover({ ...identity, isbn: '9780306406157' }, { check })).toEqual({ url: 'https://covers.openlibrary.org/b/id/3-M.jpg' });
+});
+
+test('findCover refuses wrong matches and searches ISBN only without an author', async () => {
+  vi.mocked(ol.lookupIsbn).mockResolvedValue({ ...olBook, title: 'Other', author: 'Jane Smith' });
+  vi.mocked(ol.findOpenLibraryWorks).mockResolvedValue([{ ...olSearchBook(), author: 'Jane Smith' }]);
+  vi.mocked(apple.findApple).mockResolvedValue(null);
+  vi.mocked(auth.fetchGoogleIsbn).mockResolvedValue({ book: null });
+  vi.mocked(auth.fetchGoogleSearch).mockResolvedValue({ books: [] });
+  const check = vi.fn().mockResolvedValue('ok');
+  expect(await sources.findCover({ ...identity, isbn: '9780306406157' }, { check })).toBe('none');
+  expect(check).not.toHaveBeenCalled();
+  await sources.findCover({ title: identity.title, isbn: '9780306406157' }, { check });
+  expect(ol.findOpenLibraryWorks).toHaveBeenCalledTimes(1);
+  expect(apple.findApple).toHaveBeenCalledTimes(1);
+  expect(auth.fetchGoogleSearch).toHaveBeenCalledTimes(1);
+});
+
+test('findCover distinguishes unanswered sources and skips Google without a key', async () => {
+  vi.mocked(auth.fetchLookupConfig).mockResolvedValue({ google: false, country: 'es' });
+  vi.mocked(ol.findOpenLibraryWorks).mockRejectedValue(new Error('offline'));
+  vi.mocked(apple.findApple).mockResolvedValue(null);
+  const check = vi.fn().mockResolvedValue('ok');
+  expect(await sources.findCover(identity, { check })).toBe('unanswered');
+  expect(auth.fetchGoogleSearch).not.toHaveBeenCalled();
+  vi.mocked(apple.findApple).mockResolvedValue(appleBook);
+  expect(await sources.findCover(identity, { check })).toEqual({ url: appleBook.coverUrl });
+});
+
+test('findCover reaches Google after empty earlier sources and treats an uncertain image as unanswered', async () => {
+  vi.mocked(ol.findOpenLibraryWorks).mockResolvedValue([]);
+  vi.mocked(apple.findApple).mockResolvedValue(null);
+  const check = vi.fn().mockResolvedValue('ok');
+  expect(await sources.findCover(identity, { check })).toEqual({ url: googleBook.coverUrl });
+  expect(check).toHaveBeenCalledWith(googleBook.coverUrl);
+  check.mockResolvedValue('unknown');
+  expect(await sources.findCover(identity, { check })).toBe('unanswered');
+});
+
+test('findCover accepts an ISBN cover without an author but never searches by title', async () => {
+  const check = vi.fn().mockResolvedValue('ok');
+  expect(await sources.findCover({ title: identity.title, isbn: '9780306406157' }, { check })).toEqual({ url: olBook.coverUrl });
+  expect(ol.findOpenLibraryWorks).not.toHaveBeenCalled();
+  expect(apple.findApple).not.toHaveBeenCalled();
+  expect(auth.fetchGoogleSearch).not.toHaveBeenCalled();
+});
+
 test('scan merges fields by ORDER and takes the key and series from Open Library', async () => {
   const book = await sources.lookupByIsbn('978-0-306-40615-7');
   expect(book).toEqual({ ...identity, source: 'google', key: olBook.workKey, pages: 501, language: 'Spanish',
