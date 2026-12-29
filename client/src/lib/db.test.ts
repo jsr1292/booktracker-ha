@@ -13,7 +13,7 @@ vi.mock('./auth', () => ({
   deleteServerBook: auth.deleteServerBook,
 }));
 
-import { addBook, db, deleteBook, updateBook, getBook, getBooks, startReread, computeStats } from './db';
+import { addBook, db, deleteBook, updateBook, saveCover, getBook, getBooks, startReread, computeStats } from './db';
 
 beforeEach(async () => {
   auth.loggedIn = false;
@@ -27,6 +27,46 @@ beforeEach(async () => {
 const book = (rating: number | null): Book => ({
   id: 1, title: 'Test book', status: 'finished', rating,
   created_at: '2026-10-30T00:00:00.000Z', updated_at: '2026-10-30T00:00:00.000Z',
+});
+
+test('saveCover sends only the cover and stores the server answer', async () => {
+  auth.loggedIn = true;
+  const original = { ...book(4), cover_url: null, date_finished: null };
+  await db.books.put(original);
+  auth.updateServerBook.mockResolvedValue({ ...original, cover_url: 'https://example.com/new.jpg' });
+  expect(await saveCover(1, 'https://example.com/new.jpg', null)).toMatchObject({ cover_url: 'https://example.com/new.jpg', date_finished: null });
+  expect(auth.updateServerBook).toHaveBeenCalledWith(1, { cover_url: 'https://example.com/new.jpg' });
+  expect(await db.books.get(1)).toMatchObject({ cover_url: 'https://example.com/new.jpg', date_finished: null });
+});
+
+test('saveCover keeps what was saved on the book while the cover was on its way', async () => {
+  auth.loggedIn = true;
+  const original = { ...book(4), cover_url: null, current_page: 40 };
+  await db.books.put(original);
+  auth.updateServerBook.mockImplementation(async () => {
+    await db.books.update(1, { current_page: 50 });
+    return { ...original, cover_url: 'https://example.com/new.jpg' };
+  });
+  expect(await saveCover(1, 'https://example.com/new.jpg', null)).toMatchObject({ cover_url: 'https://example.com/new.jpg', current_page: 50 });
+});
+
+test('a save that is not about the cover never sends one, so it cannot undo a cover found meanwhile', async () => {
+  auth.loggedIn = true;
+  await db.books.put({ ...book(4), cover_url: 'https://example.com/old.jpg' });
+  auth.updateServerBook.mockImplementation(async (id: number, sent: Partial<Book>) => ({ ...book(4), ...sent, id, cover_url: 'https://example.com/found.jpg' }));
+  expect((await updateBook(1, { current_page: 50 })).cover_url).toBe('https://example.com/found.jpg');
+  expect(JSON.parse(JSON.stringify(auth.updateServerBook.mock.calls[0][1]))).not.toHaveProperty('cover_url');
+  await updateBook(1, { cover_url: null });
+  expect(auth.updateServerBook.mock.calls[1][1]).toMatchObject({ cover_url: null });
+});
+
+test('saveCover skips changed and deleted books and works signed out', async () => {
+  await db.books.put({ ...book(4), cover_url: null });
+  expect(await saveCover(1, 'https://example.com/new.jpg', 'https://example.com/old.jpg')).toBeNull();
+  expect(await saveCover(2, 'https://example.com/new.jpg', null)).toBeNull();
+  expect((await saveCover(1, 'https://example.com/new.jpg', null))?.cover_url).toBe('https://example.com/new.jpg');
+  expect(auth.updateServerBook).not.toHaveBeenCalled();
+  expect((await db.books.get(1))?.updated_at).toBe(book(4).updated_at);
 });
 
 test.each([false, true])('rating update semantics, logged in=%s', async (loggedIn) => {

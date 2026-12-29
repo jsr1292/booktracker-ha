@@ -705,6 +705,13 @@ app.patch('/api/books/:id', requireAuth, (req: AuthRequest, res: Response) => {
     const existing = db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow | undefined;
     if (!existing) { res.status(404).json({ error: 'Book not found' }); return; }
 
+    if (Object.keys(req.body).length === 1 && Object.hasOwn(req.body, 'cover_url')) {
+      db.prepare('UPDATE books SET cover_url=? WHERE id=? AND user_id=?')
+        .run(safeCoverUrl(req.body.cover_url), id, req.userId);
+      res.json(toBook(db.prepare('SELECT * FROM books WHERE id=? AND user_id=?').get(id, req.userId) as BookRow));
+      return;
+    }
+
     const {
       title, author, status, rating, pages, genre, language,
       cover_url, description, date_started, date_finished, planned_date, notes,
@@ -871,7 +878,7 @@ function serveWithNonce(distPath: string): void {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://*.archive.org https://books.google.com https://books.google.com/books https://images-na.ssl-images-amazon.com https://*.mzstatic.com",
       "font-src 'self' https://fonts.gstatic.com",
-      "connect-src 'self' https://openlibrary.org https://itunes.apple.com https://catalogo.bne.es",
+      "connect-src 'self' https://openlibrary.org https://covers.openlibrary.org https://itunes.apple.com https://catalogo.bne.es",
       "frame-ancestors 'none'",
     ].join('; ');
     res.setHeader('Content-Security-Policy', CSP);

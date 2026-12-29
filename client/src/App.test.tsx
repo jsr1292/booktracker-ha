@@ -11,9 +11,12 @@ const mocks = vi.hoisted(() => ({
     onSaveProgress: (b: Book, page: number | null) => Promise<void>;
     onFinishBook: (b: Book) => Promise<void>;
     onBookClick: (b: Book) => void;
+    onOpenAccount: () => void;
   },
   syncListeners: new Set<(status: SyncStatus) => void>(),
   loggedIn: true,
+  coverRun: vi.fn(),
+  authExpired: null as null | (() => void),
 }));
 vi.mock('./lib/db', () => ({ ...mocks, deleteBook: vi.fn(), exportBooks: vi.fn(), importBooks: vi.fn() }));
 vi.mock('./api/bookLookup', async original => ({ ...await original<object>(), lookupISBN: mocks.lookupISBN, searchBooks: mocks.searchBooks }));
@@ -23,14 +26,19 @@ vi.mock('./lib/sync', () => ({
   getSyncStatus: () => ({ state: 'idle', lastSyncedAt: null, errorMessage: null }),
   subscribeSyncStatus: (listener: (status: SyncStatus) => void) => { mocks.syncListeners.add(listener); return () => mocks.syncListeners.delete(listener); },
 }));
-vi.mock('./lib/auth', () => ({ isLoggedIn: () => mocks.loggedIn, getUsername: () => 'Juan', logout: vi.fn(), setOnAuthExpired: vi.fn(), changePassword: vi.fn() }));
+vi.mock('./lib/auth', () => ({ isLoggedIn: () => mocks.loggedIn, getUsername: () => 'Juan', logout: vi.fn(), setOnAuthExpired: (callback: () => void) => { mocks.authExpired = callback; }, changePassword: vi.fn() }));
+vi.mock('./lib/missingCovers', () => ({ findMissingCovers: mocks.coverRun }));
 vi.mock('./lib/settings', () => ({ getReadingGoal: async () => 12, setReadingGoal: vi.fn() }));
 vi.mock('./components/Dashboard', () => ({ default: (props: typeof mocks.dashboard) => {
   mocks.dashboard = props;
-  return <button onClick={() => props.onBookClick(props.books[0])}>Open book</button>;
+  return <><button onClick={() => props.onBookClick(props.books[0])}>Open book</button><button onClick={props.onOpenAccount}>Account</button></>;
 } }));
 vi.mock('./components/AuthScreen', () => ({ default: ({ onAuthenticated }: { onAuthenticated: () => void }) => <button onClick={onAuthenticated}>Sign in</button> }));
 vi.mock('./components/BarcodeScanner', () => ({ default: ({ onClose, onDetected }: { onClose: () => void; onDetected: (isbn: string) => void }) => <><button onClick={onClose}>Cancel scan</button><button onClick={() => onDetected('9780141439587')}>Detect</button></> }));
+vi.mock('./components/Recommendations', () => ({ default: ({ onQuickAdd, onAddBook }: { onQuickAdd: (book: Partial<Book>) => Promise<void>; onAddBook: (book: Partial<Book>) => void }) => <>
+  <button onClick={() => void onQuickAdd({ title: 'Quick book', author: 'Writer' })}>Quick add test book</button>
+  <button onClick={() => onAddBook({ title: 'Discover book', author: 'Writer' })}>Add Discover test book</button>
+</> }));
 vi.mock('./lib/openLibrary', () => ({ resolveAuthorKey: async () => null, fetchWorkDetails: async () => ({}) }));
 import App from './App';
 
@@ -38,6 +46,8 @@ let books: Book[];
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.loggedIn = true;
+  mocks.authExpired = null;
+  mocks.coverRun.mockReset().mockResolvedValue({ found: [], none: [], unanswered: [], stopped: false });
   const storage = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -46,6 +56,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
   books = [{ id: 1, title: 'The shelf', author: 'Writer', status: 'reading', current_page: 23, pages: 200,
     date_finished: '2025-03-04', created_at: '', updated_at: '' }];
   mocks.getBooks.mockImplementation(async () => books);
@@ -305,4 +316,195 @@ test('a saved page shows at once, without waiting for the refresh, and Undo of a
   expect(mocks.updateBook).toHaveBeenLastCalledWith(1, { status: 'reading', date_finished: '2025-03-04', current_page: 160 });
   await act(async () => refresh());
   expect(mocks.dashboard.books[0]).toMatchObject({ current_page: 160, status: 'reading' });
+});
+
+test('account starts one cover run, closes first, and preserves results when reopened', async () => {
+  let finish!: (value: object) => void;
+  mocks.coverRun.mockImplementation((_books: Book[], options: { onProgress: (p: object) => void }) => {
+    options.onProgress({ phase: 'searching', done: 1, total: 2, found: 0 });
+    return new Promise(resolve => { finish = resolve; });
+  });
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Account' })).getByRole('button', { name: 'Find missing covers' }));
+  expect(screen.getByRole('dialog', { name: 'Missing covers' })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull());
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Missing covers' })).getByRole('button', { name: 'Drag to close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Missing covers' })).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  expect(within(screen.getByRole('dialog', { name: 'Account' })).getByRole('button', { name: /Finding covers….*1 of 2/ })).toBeTruthy();
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Account' })).getByRole('button', { name: /Finding covers/ }));
+  expect(mocks.coverRun).toHaveBeenCalledTimes(1);
+  await act(async () => finish({ found: [], none: [books[0]], unanswered: [], stopped: false }));
+  expect(screen.getByText('No new covers found.')).toBeTruthy();
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Missing covers' })).getByRole('button', { name: /The shelf/ }));
+  await waitFor(() => expect(screen.getByRole('dialog', { name: 'The shelf' })).toBeTruthy());
+  expect(screen.queryByRole('dialog', { name: 'Missing covers' })).toBeNull();
+});
+
+test('closed cover search reports by toast and Show reopens its result', async () => {
+  let finish!: (value: object) => void;
+  mocks.coverRun.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find missing covers' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Missing covers' })).getByRole('button', { name: 'Drag to close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Missing covers' })).toBeNull());
+  await act(async () => finish({ found: [books[0]], none: [], unanswered: [], stopped: false }));
+  expect(screen.getByText('Found 1 cover')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+  expect(screen.getByRole('dialog', { name: 'Missing covers' })).toBeTruthy();
+  expect(screen.getByText('Found a cover for 1 of 1 book.')).toBeTruthy();
+});
+
+test('offline start shows an explanation without running', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find missing covers' }));
+  expect(screen.getByText("You're offline. Connect and try again.")).toBeTruthy();
+  expect(mocks.coverRun).not.toHaveBeenCalled();
+});
+
+test('Try again starts a new run after an unanswered result', async () => {
+  mocks.coverRun.mockResolvedValueOnce({ found: [], none: [], unanswered: [books[0]], stopped: false });
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find missing covers' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledTimes(2));
+});
+
+test('sign-out and expired sign-in abort a run and ignore a late result', async () => {
+  const pending: Array<(value: object) => void> = [];
+  mocks.coverRun.mockImplementation(() => new Promise(resolve => pending.push(resolve)));
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find missing covers' }));
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledTimes(1));
+  const firstSignal = mocks.coverRun.mock.calls[0][1].signal as AbortSignal;
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Missing covers' })).getByRole('button', { name: 'Drag to close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Missing covers' })).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+  expect(firstSignal.aborted).toBe(true);
+  await act(async () => pending[0]({ found: [books[0]], none: [], unanswered: [], stopped: false }));
+  expect(screen.queryByText('Found 1 cover')).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sign in' })); });
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find missing covers' }));
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledTimes(2));
+  const secondSignal = mocks.coverRun.mock.calls[1][1].signal as AbortSignal;
+  act(() => mocks.authExpired?.());
+  expect(secondSignal.aborted).toBe(true);
+  await act(async () => pending[1]({ found: [books[0]], none: [], unanswered: [], stopped: false }));
+  expect(screen.queryByText('Found 1 cover')).toBeNull();
+});
+
+test('new books search silently without delaying the form or showing a toast', async () => {
+  let finish!: (value: object) => void;
+  mocks.coverRun.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const created = { ...books[0], id: 2, title: 'New book', cover_url: null };
+  mocks.createBook.mockImplementation(async () => { books = [...books, created]; return created; });
+  await openApp();
+  fireEvent.click(screen.getByTitle('Add book'));
+  fireEvent.change(await screen.findByPlaceholderText('Start typing a book title...'), { target: { value: 'New book' } });
+  fireEvent.change(screen.getByLabelText('Author *'), { target: { value: 'Writer' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add Book' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add book' })).toBeNull());
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledOnce());
+  const options = mocks.coverRun.mock.calls[0][1];
+  await act(async () => { options.onSaved({ ...created, cover_url: 'https://example.com/new.jpg' }); });
+  expect(mocks.dashboard.books.find(b => b.id === 2)?.cover_url).toBe('https://example.com/new.jpg');
+  await act(async () => finish({ found: [created], none: [], unanswered: [], stopped: false }));
+  expect(screen.queryByText('Found 1 cover')).toBeNull();
+});
+
+test('editing a book leaves out the cover when the form still has its original value', async () => {
+  books[0].cover_url = 'https://example.com/old.jpg';
+  let finish!: (value: object) => void;
+  mocks.coverRun.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find missing covers' }));
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledOnce());
+  const options = mocks.coverRun.mock.calls[0][1];
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Missing covers' })).getByRole('button', { name: 'Drag to close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Missing covers' })).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Open book' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Book options' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  await screen.findByRole('dialog', { name: 'Edit book' });
+  books[0] = { ...books[0], cover_url: 'https://example.com/new.jpg' };
+  await act(async () => options.onSaved(books[0]));
+  fireEvent.change(screen.getByDisplayValue('The shelf'), { target: { value: 'Edited title' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(mocks.updateBook).toHaveBeenCalled());
+  expect(mocks.updateBook.mock.calls[mocks.updateBook.mock.calls.length - 1][1]).not.toHaveProperty('cover_url');
+  expect(mocks.dashboard.books[0].cover_url).toBe('https://example.com/new.jpg');
+  await act(async () => finish({ found: [books[0]], none: [], unanswered: [], stopped: false }));
+});
+
+test('Discover quick add starts a silent cover run', async () => {
+  const created = { ...books[0], id: 2, title: 'Quick book', cover_url: null };
+  mocks.createBook.mockResolvedValue(created);
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Discover' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Quick add test book' }));
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledWith([created], expect.any(Object)));
+  expect(screen.queryByRole('dialog', { name: 'Missing covers' })).toBeNull();
+});
+
+test('new books are searched one at a time, and the button does not wait for them', async () => {
+  const pending: Array<(value: object) => void> = [];
+  mocks.coverRun.mockImplementation(() => new Promise(resolve => pending.push(resolve)));
+  let id = 1;
+  mocks.createBook.mockImplementation(async () => ({ ...books[0], id: ++id, cover_url: null }));
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Discover' }));
+  const add = await screen.findByRole('button', { name: 'Quick add test book' });
+  fireEvent.click(add);
+  fireEvent.click(add);
+  await waitFor(() => expect(mocks.createBook).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find missing covers' }));
+  expect(mocks.coverRun).toHaveBeenCalledTimes(2);
+  expect(mocks.coverRun.mock.calls[1][0]).toEqual(books);
+  await act(async () => pending[0]({ found: [], none: [], unanswered: [], stopped: false }));
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledTimes(3));
+  expect(mocks.coverRun.mock.calls[2][0]).toMatchObject([{ id: 3 }]);
+});
+
+test('Stop ends the run and says what was found', async () => {
+  mocks.coverRun.mockImplementation((_books: Book[], { signal }: { signal: AbortSignal }) => new Promise(resolve =>
+    signal.addEventListener('abort', () => resolve({ found: [books[0]], none: [], unanswered: [], stopped: true }))));
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find missing covers' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  expect(await screen.findByText('Stopped. Found 1 cover.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+  expect(mocks.coverRun).toHaveBeenCalledTimes(2);
+});
+
+test('sign-out aborts silent searches and ignores their late saved books', async () => {
+  let finish!: (value: object) => void;
+  mocks.coverRun.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const created = { ...books[0], id: 2, title: 'Quick book', cover_url: null };
+  mocks.createBook.mockImplementation(async () => { books = [...books, created]; return created; });
+  await openApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Discover' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Quick add test book' }));
+  await waitFor(() => expect(mocks.coverRun).toHaveBeenCalledTimes(1));
+  const options = mocks.coverRun.mock.calls[0][1];
+  fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+  expect(options.signal.aborted).toBe(true);
+  await act(async () => { options.onSaved({ ...created, cover_url: 'https://example.com/late.jpg' }); finish({ found: [created], none: [], unanswered: [], stopped: false }); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sign in' })); });
+  expect(mocks.dashboard.books.find(b => b.id === 2)?.cover_url).toBeNull();
+  expect(screen.queryByText('Found 1 cover')).toBeNull();
 });

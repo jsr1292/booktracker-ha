@@ -11,12 +11,14 @@ interface Props {
   onExport: () => void;
   onImport: () => void;
   onChangePassword: () => void;
+  onFindCovers: () => void;
+  coverProgress: string | null;
   onLogout: () => void;
 }
 
 const THEMES = [{ key: 'dark', label: 'Dark' }, { key: 'light', label: 'Light' }] as const;
 
-function AccountContent({ onClose, username, theme, onTheme, onExport, onImport, onChangePassword, onLogout }: Omit<Props, 'open'>) {
+function AccountContent({ onClose, username, theme, onTheme, onExport, onImport, onChangePassword, onFindCovers, coverProgress, onLogout }: Omit<Props, 'open'>) {
   const sync = useSyncStatus();
   return (
     <div className="account-sheet">
@@ -29,6 +31,10 @@ function AccountContent({ onClose, username, theme, onTheme, onExport, onImport,
         ))}
       </div>
       <div className="account-sheet__rows">
+        <button type="button" className="account-sheet__covers" onClick={onFindCovers}>
+          <span>{coverProgress ? 'Finding covers…' : 'Find missing covers'}</span>
+          {coverProgress && <small>{coverProgress}</small>}
+        </button>
         <button type="button" onClick={() => { onExport(); onClose(); }}>Export</button>
         <button type="button" onClick={() => { onImport(); onClose(); }}>Import</button>
         <button type="button" onClick={onChangePassword}>Change password</button>

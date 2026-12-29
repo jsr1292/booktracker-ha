@@ -22,6 +22,38 @@ before(async () => {
 });
 after(async () => { await server?.stop(); });
 
+test('cover-only PATCH preserves every other field and stays scoped to the owner', async () => {
+  const local = await startServer();
+  await local.createUser('cover-owner');
+  const loginOwner = await local.request('/api/auth/login', { username: 'cover-owner', password: 'test-password' });
+  const headers = { Authorization: `Bearer ${(await loginOwner.json()).token}` };
+  const created = await (await local.request('/api/books', { title: 'Cover patch', status: 'finished' }, headers)).json();
+  const connection = new Database(join(local.dataDir, 'database.sqlite'));
+  connection.prepare("UPDATE books SET date_finished='', updated_at='2020-01-01 00:00:00' WHERE id=?").run(created.id);
+  try {
+    const patch = (body: object, auth = headers) => fetch(`${local.url}/api/books/${created.id}`, {
+      method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const cover = 'https://covers.openlibrary.org/b/id/8739161-M.jpg';
+    const patched = await patch({ cover_url: cover });
+    assert.equal(patched.status, 200);
+    assert.equal((await patched.json()).cover_url, cover);
+    const row = connection.prepare('SELECT * FROM books WHERE id=?').get(created.id) as Record<string, unknown>;
+    assert.equal(row.date_finished, '');
+    assert.equal(row.updated_at, '2020-01-01 00:00:00');
+    const unsafe = await patch({ cover_url: 'http://example.com/cover.jpg' });
+    assert.equal((await unsafe.json()).cover_url, null);
+    assert.equal((connection.prepare('SELECT updated_at FROM books WHERE id=?').get(created.id) as { updated_at: string }).updated_at, row.updated_at);
+    const full = await patch({ cover_url: cover, title: 'Changed' });
+    assert.equal((await full.json()).title, 'Changed');
+    assert.notEqual((connection.prepare('SELECT date_finished FROM books WHERE id=?').get(created.id) as { date_finished: string }).date_finished, '');
+    await local.createUser('cover-other');
+    const login = await local.request('/api/auth/login', { username: 'cover-other', password: 'test-password' });
+    const other = { Authorization: `Bearer ${(await login.json()).token}` };
+    assert.equal((await patch({ cover_url: cover }, other)).status, 404);
+  } finally { connection.close(); await local.stop(); }
+});
+
 test('DATA_DIR isolates the database', () => {
   assert.ok(existsSync(join(server.dataDir, 'database.sqlite')));
 });
@@ -85,6 +117,7 @@ test('lookup CSP permits Apple artwork and direct Apple and BNE requests', async
     const csp = response.headers.get('content-security-policy') ?? '';
     assert.match(csp, /img-src[^;]*https:\/\/\*\.mzstatic\.com/);
     assert.match(csp, /connect-src[^;]*https:\/\/itunes\.apple\.com/);
+    assert.match(csp, /connect-src[^;]*https:\/\/covers\.openlibrary\.org/);
     assert.match(csp, /connect-src[^;]*https:\/\/catalogo\.bne\.es/);
   } finally { await local.stop(); }
 });
@@ -122,7 +155,7 @@ for (const path of ['/', '/index.html', '/sw.js']) {
     const images = csp.split(';').find(directive => directive.trim().startsWith('img-src')) ?? '';
     for (const host of path === '/sw.js'
       ? ['https://fonts.googleapis.com', 'https://fonts.gstatic.com']
-      : ['https://openlibrary.org', 'https://itunes.apple.com', 'https://catalogo.bne.es']) assert.ok(connect.includes(host), csp);
+      : ['https://openlibrary.org', 'https://covers.openlibrary.org', 'https://itunes.apple.com', 'https://catalogo.bne.es']) assert.ok(connect.includes(host), csp);
     if (path !== '/sw.js') assert.ok(images.includes('https://*.mzstatic.com'), csp);
   });
 }
